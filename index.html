@@ -8,23 +8,36 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Comi">
-<meta name="theme-color" content="#16243B">
+<meta name="theme-color" content="#FFF0DE">
 <title>Weekend Comi</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%2316243B'/%3E%3Cpath d='M12 40h40' stroke='%239CC3DA' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='20' cy='40' r='7' fill='%2316243B' stroke='%23fff' stroke-width='4'/%3E%3Ccircle cx='44' cy='40' r='9' fill='%23E5477A'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23483432'/%3E%3Cpath d='M12 40h40' stroke='%2396C1C5' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='20' cy='40' r='7' fill='%23483432' stroke='%23FFF0DE' stroke-width='4'/%3E%3Ccircle cx='44' cy='40' r='9' fill='%2396C1C5'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap">
 <style>
+/* Palette « Crème » : #FFF0DE #96C1C5 #694A47 #483432, plus les teintes d'état dérivées */
 :root{
+  --ice:#FFF0DE; --paper:#FFF9F1; --night:#483432; --soft:#694A47; --line:#E6D0BA;
+  --berry:#9A3B2B; --berry-bg:#F7D9CC; --fir:#275D62; --fir-bg:#D3E6E5; --amber:#754E00; --amber-bg:#F8DFAE;
+  --sky:#96C1C5; --hero:#483432; --hero-ink:#FFF0DE; --hero-soft:#D9C3B4; --btn-ink:#FFF0DE; --berry-btn:#694A47;
+  --link:#694A47; --now:#96C1C5; color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --ice:#2A1E1D; --paper:#392927; --night:#FFF0DE; --soft:#D3BBAC; --line:#5B4441;
+  --berry:#F5A995; --berry-bg:#5C2B22; --fir:#A9D0D3; --fir-bg:#28474A; --amber:#F2CC7E; --amber-bg:#51390F;
+  --hero:#694A47; --hero-soft:#E6D3C5; --btn-ink:#2A1E1D; --berry-btn:#96C1C5; --link:#96C1C5; color-scheme:dark;
+}}
+/* Palette « Glace » : celle d'origine, à choisir dans Réglages > Couleurs */
+:root[data-palette=glace]{
   --ice:#E6EDF2; --paper:#FBFCFD; --night:#16243B; --soft:#54657D; --line:#CBD7E0;
   --berry:#B5174B; --berry-bg:#F8DEE7; --fir:#17614F; --fir-bg:#D6EAE3; --amber:#8A5A00; --amber-bg:#F8E8C6;
   --sky:#9CC3DA; --hero:#16243B; --hero-ink:#F3F8FB; --hero-soft:#A9C0D2; --btn-ink:#fff; --berry-btn:#B5174B;
-  color-scheme:light;
+  --link:#B5174B; --now:#E5477A;
 }
-@media (prefers-color-scheme:dark){:root{
+@media (prefers-color-scheme:dark){:root[data-palette=glace]{
   --ice:#0F1A2B; --paper:#18263B; --night:#EAF1F6; --soft:#A3B5C7; --line:#2D405A;
   --berry:#FF8DB0; --berry-bg:#4A1B30; --fir:#7FD3B8; --fir-bg:#163E36; --amber:#F0C468; --amber-bg:#43350F;
-  --hero:#1D3352; color-scheme:dark;
+  --hero:#1D3352; --link:#FF8DB0;
 }}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -33,7 +46,7 @@ h1,h2,h3,p,ul{margin:0}ul{padding:0;list-style:none}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0;padding:0;text-align:inherit}
 a{color:inherit}
-:focus-visible{outline:3px solid var(--berry);outline-offset:2px}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
 .app{max-width:760px;margin:0 auto;padding:0 16px calc(96px + env(safe-area-inset-bottom))}
 
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 0 12px}
@@ -56,7 +69,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .stop:first-child::before{left:16px}.stop:last-child::before{right:auto;width:16px}
 .stop:only-child::before{display:none}
 .stop i{position:relative;display:block;width:21px;height:21px;border-radius:50%;background:var(--hero);border:4px solid var(--hero-ink)}
-.stop.now i{background:#E5477A}
+.stop.now i{background:var(--now)}
 .stop b{display:block;margin-top:9px;font-size:22px;line-height:1;font-weight:700}
 .stop span{display:block;white-space:nowrap;font-size:13px;color:var(--hero-soft);margin-top:4px;line-height:1.25}
 .next{background:var(--paper);border-radius:6px 6px 22px 22px;margin-top:3px;padding:16px 20px;display:flex;gap:14px;align-items:baseline;width:100%}
@@ -66,7 +79,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 section{margin-top:30px}
 .sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px}
 h2{font-size:22px;font-weight:720;font-stretch:88%;letter-spacing:-.01em;line-height:1.15}
-.link{color:var(--berry);font-weight:600;min-height:44px;display:inline-flex;align-items:center;text-decoration:none}
+.link{color:var(--link);font-weight:600;min-height:44px;display:inline-flex;align-items:center;text-decoration:none}
 .muted{color:var(--soft)}.small{font-size:14px}
 
 .rows>li{border-top:1px solid var(--line)}
@@ -116,7 +129,8 @@ nav{position:fixed;inset:auto 0 0;background:var(--paper);border-top:1px solid v
 nav div{max-width:760px;margin:0 auto;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 nav button{display:grid;justify-items:center;gap:3px;padding:9px 0 8px;min-height:60px;font-size:13px;color:var(--soft);font-weight:560}
 nav button svg{width:23px;height:23px}
-nav button[aria-current=page]{color:var(--berry);font-weight:700}
+nav button[aria-current=page] svg{width:50px;height:25px;padding:1px 0;border-radius:13px;background:var(--sky);color:#2A1E1D}
+nav button[aria-current=page]{color:var(--link);font-weight:700}
 
 dialog{border:0;padding:0;color:inherit;background:var(--paper);width:min(100%,560px);max-width:none;max-height:92dvh;margin:auto auto 0;border-radius:22px 22px 0 0;overflow:auto;overscroll-behavior:contain}
 dialog::backdrop{background:rgba(10,20,36,.55)}
@@ -164,6 +178,7 @@ fieldset{border:0;padding:0;margin:0}
 .dest b{font-size:28px;line-height:1.15;font-weight:740;font-stretch:85%;overflow-wrap:anywhere}
 .clue{min-height:300px;display:flex;flex-direction:column;justify-content:center;padding:8px 0}
 .clue p{font-size:clamp(30px,9vw,46px);line-height:1.08;font-weight:740;font-stretch:80%;letter-spacing:-.02em;text-wrap:balance;overflow-wrap:anywhere}
+.sw{display:inline-flex;border-radius:7px;overflow:hidden;border:1px solid var(--line)}.sw i{width:17px;height:26px}
 </style>
 </head>
 <body>
@@ -215,6 +230,14 @@ const PATH={
  people:'<path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/>',
  close:'<path d="M6 6l12 12M18 6L6 18"/>'};
 const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${PATH[n]||PATH.autre}</svg>`;
+
+/* ---------- Couleurs (choix propre à chaque appareil) ---------- */
+const PALETTES={creme:["Crème",["#FFF0DE","#96C1C5","#694A47","#483432"]],glace:["Glace",["#E6EDF2","#9CC3DA","#B5174B","#16243B"]]};
+let palette=ls.get("comi:palette")==="glace"?"glace":"creme";
+function paint(){document.documentElement.dataset.palette=palette;const c=getComputedStyle(document.documentElement).getPropertyValue("--ice").trim();
+  $('meta[name="theme-color"]').content=c;if(window.ComiApp&&window.ComiApp.background)window.ComiApp.background(c)}
+paint();matchMedia("(prefers-color-scheme:dark)").addEventListener("change",paint);
+const palView=()=>`<h3>Couleurs</h3>${Object.entries(PALETTES).map(([k,[n,c]])=>`<div class="item"><span style="display:flex;align-items:center;gap:12px"><span class="sw" aria-hidden="true">${c.map(x=>`<i style="background:${x}"></i>`).join("")}</span><strong>${n}</strong></span><button class="btn alt sm" data-a="palette" data-id="${k}" ${k===palette?"disabled":""}>${k===palette?"Active":"Choisir"}</button></div>`).join("")}`;
 
 /* ---------- Données ---------- */
 const S={cfg:null,rows:{},rev:0,outbox:[],status:"local",err:"",tab:"home",ed:null,me:"",flash:new Set};
@@ -582,7 +605,7 @@ function teamSheet(){open({live:true,title:"Réglages",body(){const v=view();ret
   ${v.people.length?"":'<button class="btn wide" style="margin-top:10px" data-a="newperson">Ajouter des participants</button>'}`:""}
   <h3>Éditions</h3>${v.editions.map(e=>`<div class="item"><span><strong>${esc(e.name)}</strong><small class="muted" style="display:block">${esc(dShort(e.start))} – ${esc(dShort(e.end))}</small></span><button class="btn alt sm" data-a="${e.id===v.ed.id?"edition":"pick"}" data-id="${esc(e.id)}">${e.id===v.ed.id?"Modifier":"Afficher"}</button></div>`).join("")}
   <button class="link" data-a="newedition">Créer une édition</button>
-  <h3>Partage</h3><button class="btn alt wide" data-a="share">${S.cfg?"Inviter quelqu'un":"Activer la base commune"}</button>${majView()}`}})}
+  <h3>Partage</h3><button class="btn alt wide" data-a="share">${S.cfg?"Inviter quelqu'un":"Activer la base commune"}</button>${palView()}${majView()}`}})}
 function personForm(id){const v=view(),p=id&&v.people.find(x=>x.id===id);
   form({id,data:p||{},title:id?"Modifier le participant":"Ajouter des participants",cta:id?"Enregistrer":"Ajouter",
    fields:()=>[{k:"name",l:id?"Prénom":"Prénoms",req:1,ph:id?"":"Léa, Karim, Jules",h:id?"":"Sépare les prénoms par des virgules."}],
@@ -631,6 +654,7 @@ const A={
   gnew(_,el){if(twice(el,"Appuie encore pour remplacer le lien"))commit([{id:view().ed.id,kind:"edition",data:{guest:uid()+uid()}}])},
   gdest(){secretI++;render()},gclue(){clueI++;render()},
   gquit(_,el){if(!twice(el,"Appuie encore pour quitter"))return;clearTimeout(timer);ls.del(skey());const c=ls.get("comi:cfg");if(c&&c.guest)ls.del("comi:cfg");try{history.replaceState(null,"",location.pathname)}catch{}location.reload()},
+  palette(id){palette=id==="glace"?"glace":"creme";ls.set("comi:palette",palette);paint();render()},
   majcheck:majCheck,majgo(){NATIVE.install()},join:joinForm,setup:setupForm,
   settle(k){const o=owesByPair(view()).find(x=>x.key===k);if(o)settle(o.list)},
   settle1(id,el){const o=view().calc[id]?.owes[+el.dataset.i];if(o)settle([o])},

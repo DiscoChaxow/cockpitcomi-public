@@ -222,6 +222,7 @@ const pl=(n,s,p)=>n+" "+(n>1?(p||s+"s"):s);
 const sum=a=>a.reduce((x,y)=>x+y,0);
 const TYPES={train:"Train",avion:"Avion",logement:"Logement",resto:"Restaurant",courses:"Courses",activite:"Activité",transport:"Autre transport",autre:"Autre"};
 const UNIT={train:"billet",avion:"billet",transport:"place",activite:"place",resto:"couvert",logement:"couchage"};
+const RES=t=>UNIT[t]==="place"?"réservées":"réservés";
 const PHASES={aller:"Aller",place:"Sur place",retour:"Retour"};
 const isTrip=t=>t==="train"||t==="avion"||t==="transport",hasTicket=t=>t==="train"||t==="avion",VEH={train:"train",avion:"vol"};
 const PATH={
@@ -563,7 +564,8 @@ function drawSheet(){const s=sheet,body=s.body();if(body==null)return close();co
 const isAirbnb=u=>/^https:\/\/([\w-]+\.)*airbnb\.[a-z.]{2,6}(\/|$|\?)/i.test(u);
 function stepSheet(id){open({live:true,title:()=>view().steps.find(s=>s.id===id)?.title||"",body(){const v=view(),s=v.steps.find(x=>x.id===id);if(!s)return null;const c=v.calc[id],du=duration(s),need=s.need??c.who.length,travel=isTrip(s.type);
   const f=[["Statut",status(s,c),1]];
-  if(UNIT[s.type]&&(s.qty!=null||need))f.push([cap(UNIT[s.type])+"s réservés",(s.qty??0)+(need&&(s.qty??0)<=need?" sur "+need:"")]);
+  const got=s.qty??(s.status==="booked"?need:0),lack=UNIT[s.type]&&s.status==="booked"&&got<need;
+  if(UNIT[s.type]&&(s.qty!=null||need))f.push([cap(UNIT[s.type])+"s "+RES(s.type),got+(need&&got<=need?" sur "+need:"")]);
   if(VEH[s.type])f.push(["Numéro de "+VEH[s.type],s.number||"À saisir"]);
   if(!travel&&s.date)f.push([s.type==="logement"?"Arrivée":"Date",cap(dLong(s.date))+(s.time?" à "+hm(s.time):"")]);
   if(!travel&&s.type!=="logement"&&s.endTime)f.push(["Fin",hm(s.endTime)]);
@@ -574,15 +576,18 @@ function stepSheet(id){open({live:true,title:()=>view().steps.find(s=>s.id===id)
   if(v.people.length)f.push(["Pour qui",Array.isArray(s.who)?c.who.map(v.name).join(", ")||"Personne":"Tout le monde"]);
   if(s.notes)f.push(["Notes",s.notes]);if(s.upBy)f.push(["Modifié par",s.upBy]);
   return`${travel?`<div class="trip"><div><b>${s.time?hm(s.time):"--h--"}</b><span>${esc(s.from||"Lieu de départ")}</span></div><div class="dur">${du||"Durée ?"}</div><div><b>${s.endTime?hm(s.endTime):"--h--"}</b><span>${esc(s.to||"Lieu d'arrivée")}</span></div></div>${s.date?`<p class="small muted" style="margin-bottom:12px">${cap(dLong(s.date))}</p>`:""}`:""}
+  <p style="margin-bottom:14px"><button class="btn wide" data-a="editstep" data-id="${esc(id)}">Modifier l'étape</button></p>
   <dl class="facts">${f.map(x=>`<dt>${esc(x[0])}</dt><dd>${x[2]?x[1]:esc(x[1])}</dd>`).join("")}</dl>
   ${/^https:\/\//.test(s.link||"")?`<p style="margin-top:14px"><a class="btn alt wide" href="${esc(s.link)}" target="_blank" rel="noopener noreferrer">${isAirbnb(s.link)?"Ouvrir l'annonce Airbnb":"Ouvrir la réservation"}</a></p>`:s.type==="logement"?`<p style="margin-top:14px"><button class="btn alt wide" data-a="editstep" data-id="${esc(id)}">Ajouter le lien Airbnb</button></p>`:""}
+  ${lack?`<p style="margin-top:14px"><button class="btn alt wide" data-a="allqty" data-id="${esc(id)}">C'est réservé pour tous : ${need} sur ${need}</button></p>`:""}
   <h3>Paiements</h3><dl class="facts" style="margin-bottom:10px"><dt>Coût total</dt><dd>${c.unknown&&!c.paid?"À saisir":eur(c.total)}</dd><dt>Déjà payé</dt><dd>${eur(c.paid)}</dd><dt>Reste à payer</dt><dd style="color:var(--${c.left?"berry":"fir"})">${c.unknown&&!c.paid?"–":eur(c.left)}</dd></dl>
-  ${c.pays.map(p=>`<div class="item"><button data-a="pay" data-id="${esc(p.id)}"><strong>${esc(v.name(p.by))}, ${eur(p.amount)}</strong><small class="muted" style="display:block">${p.date?esc(dShort(p.date)):""} (modifier)</small></button><label class="check small"><input type="checkbox" data-c="tri" data-id="${esc(p.id)}" ${p.tri?"checked":""}>Dans Tricount</label></div>`).join("")}
+  ${s.cost!=null&&!c.pays.length?`<p style="margin-bottom:8px"><button class="btn alt sm" data-a="delcost" data-id="${esc(id)}">Retirer le coût de ${eur(s.cost)}</button></p>`:""}
+  ${c.pays.map(p=>`<div class="item" style="flex-wrap:wrap"><span style="flex-basis:100%"><strong>${esc(v.name(p.by))}, ${eur(p.amount)}</strong>${p.date?`<small class="muted" style="display:block">${esc(dShort(p.date))}</small>`:""}</span><button class="btn alt sm" style="flex:none" data-a="pay" data-id="${esc(p.id)}">Modifier</button><button class="danger" data-a="delpay" data-id="${esc(p.id)}">Supprimer</button><label class="check small" style="margin-left:auto"><input type="checkbox" data-c="tri" data-id="${esc(p.id)}" ${p.tri?"checked":""}>Dans Tricount</label></div>`).join("")}
   <button class="btn alt wide" style="margin-top:8px" data-a="${v.people.length?"newpay":"team"}" data-id="${esc(id)}">${v.people.length?"Ajouter un paiement":"Ajouter d'abord les participants"}</button>
   ${hasTicket(s.type)&&s.status!=="cancelled"&&c.who.length?`<h3>Billets par participant</h3>${c.who.map(w=>{const k=ticketOf(v,id,w);return`<button class="item" style="width:100%" data-a="ticket" data-id="${esc(id)}" data-p="${esc(w)}"><span><strong>${esc(v.name(w))}</strong>${k&&k.seat?`<small class="muted" style="display:block">${esc(k.seat)}</small>`:""}</span><span class="tag ${k?"ok":"bad"}">${k?"Billet pris":"Pas de billet"}</span></button>`}).join("")}`:""}
   ${c.pays.length||c.refs.length?`<h3>Remboursements</h3>${c.owes.map((o,i)=>`<div class="item"><span>${esc(v.name(o.from))} doit ${eur(o.amount)} à ${esc(v.name(o.to))}</span><button class="btn alt sm" data-a="settle1" data-id="${esc(id)}" data-i="${i}">Remboursé</button></div>`).join("")||'<p class="muted">Tout est remboursé pour cette étape.</p>'}
   ${c.refs.map(r=>`<div class="item small"><span class="muted">${esc(v.name(r.from))} a remboursé ${eur(r.amount)} à ${esc(v.name(r.to))}${r.date?", "+esc(dShort(r.date)):""}</span><button class="danger" data-a="delref" data-id="${esc(r.id)}">Supprimer</button></div>`).join("")}`:""}
-  <div class="actions"><button class="btn" data-a="editstep" data-id="${esc(id)}">Modifier l'étape</button></div>`}})}
+  `}})}
 
 /* Formulaires : seuls les champs modifiés sont enregistrés. */
 function field(f,val){const id="f-"+f.k,v=val==null?"":val,at=`id="${id}" name="${f.k}"`;let h;
@@ -610,12 +615,20 @@ function form(o){const init=o.data||{};
     await o.save(p,d,fm)}catch(x){err(x.message)}});
   if(o.del){let armed=false;const b=$("#del");b.onclick=()=>{if(!armed){armed=true;b.textContent="Appuie encore pour confirmer";return}try{o.del()}catch(x){err(x.message)}}}}
 const opts=(people,none)=>({...(none?{"":none}:{}),...Object.fromEntries(people.map(p=>[p.id,p.name]))});
+/* Coût et paiement vont souvent ensemble : après une correction de l'un, propose la même sur l'autre. */
+let alignOps=null;
+const triNote=p=>{if(p&&p.tri)toast("Pense à corriger aussi Tricount")};
+function askAlign(step,title,text,yes,ops){alignOps=ops;open({live:false,title,body:()=>`<p>${esc(text)}</p><div class="actions"><button class="btn" data-a="align" data-id="${esc(step)}">${esc(yes)}</button><button class="btn alt" data-a="step" data-id="${esc(step)}">Laisser</button></div>`})}
+function delPay(id){const v=view(),p=v.pays.find(x=>x.id===id);if(!p)return;const s=v.steps.find(x=>x.id===p.step),c=v.calc[p.step];
+  commit([{id,kind:"payment",deleted:true}]);
+  if(s&&c.pays.length===1&&s.cost===p.amount)askAlign(s.id,"Retirer aussi le coût\u00a0?",`Le paiement est supprimé. Le coût de l'étape est encore de ${eur(s.cost)}.`,"Retirer le coût",[{id:s.id,kind:"step",data:{cost:null}}]);else stepSheet(p.step);
+  triNote(p)}
 function stepForm(id){const v=view(),s=id?v.steps.find(x=>x.id===id):{type:"train",phase:"aller",status:"todo",date:v.ed.start,endDate:v.ed.start};if(!s)return;
   form({id,data:s,title:id?"Modifier l'étape":"Nouvelle étape",cta:id?"Enregistrer":"Ajouter l'étape",redraw:["type"],
    fields(d){const t=d.type,tr=isTrip(t),lo=t==="logement";return[
     {k:"title",l:"Nom",req:1,ph:tr?"Train aller":"Dîner du samedi"},{k:"type",l:"Type",t:"select",o:TYPES,half:1},{k:"phase",l:"Moment",t:"select",o:PHASES,half:1},
-    {k:"status",l:"Statut",t:"select",o:{todo:"À réserver",booked:"Réservé",cancelled:"Annulé"},half:!!UNIT[t]},
-    ...(UNIT[t]?[{k:"qty",l:cap(UNIT[t])+"s réservés",t:"int",half:1},{k:"need",l:cap(UNIT[t])+"s nécessaires",t:"int",h:"Laisse vide pour compter les participants cochés."}]:[]),
+    {k:"status",l:"Statut",t:"select",o:{todo:"À réserver",booked:"Réservé",cancelled:"Annulé"},},
+    ...(UNIT[t]?[{k:"qty",l:cap(UNIT[t])+"s "+RES(t),t:"int",h:"Laisse vide si c'est réservé pour tous les participants cochés. Sinon, compte tout le monde, toi compris."},{k:"need",l:cap(UNIT[t])+"s nécessaires",t:"int",h:"Laisse vide pour compter les participants cochés."}]:[]),
     ...(VEH[t]?[{k:"number",l:"Numéro de "+VEH[t],ph:t==="train"?"1234":"AF1234"}]:[]),
     ...(tr?[{k:"from",l:"Départ de",half:1,ph:"Saint-Lazare"},{k:"to",l:"Arrivée à",half:1}]:[{k:"to",l:"Lieu ou adresse"}]),
     ...(lo?[{k:"link",l:"Lien Airbnb (ou autre site)",t:"url",ph:"https://www.airbnb.fr/…",h:"Tu peux coller le message partagé par Airbnb en entier."}]:[]),
@@ -625,13 +638,20 @@ function stepForm(id){const v=view(),s=id?v.steps.find(x=>x.id===id):{type:"trai
     ...(v.people.length?[{k:"owner",l:"Responsable",t:"select",o:opts(v.people,"Personne en particulier")},{k:"who",l:"Pour qui",t:"who",p:v.people}]:[]),
     {k:"ref",l:"Référence de réservation"},...(lo?[]:[{k:"link",l:"Lien de réservation",t:"url",ph:"https://"}]),{k:"notes",l:"Notes",t:"area"}]},
    check(d){const tr=isTrip(d.type)||d.type==="logement";if(tr&&d.date&&d.endDate&&(d.endDate<d.date||(d.endDate===d.date&&d.time&&d.endTime&&d.endTime<=d.time)))throw Error(d.type==="logement"?"Le départ doit être après l'arrivée.":"L'arrivée doit être après le départ.")},
-   save(p){const n=id||uid();if(Object.keys(p).length)commit([{id:n,kind:"step",data:id?p:{ed:v.ed.id,who:null,...p}}]);stepSheet(n)},
+   save(p){const n=id||uid(),w=view(),old=id&&w.steps.find(x=>x.id===id),ps=id?w.pays.filter(x=>x.step===id):[],one=old&&"cost"in p&&ps.length===1&&ps[0].amount===old.cost?ps[0]:null;
+    if(Object.keys(p).length)commit([{id:n,kind:"step",data:id?p:{ed:v.ed.id,who:null,...p}}]);
+    if(!one)return stepSheet(n);const t=`${v.name(one.by)} a un paiement de ${eur(one.amount)} sur cette étape.`;
+    if(p.cost)askAlign(n,"Corriger aussi le paiement\u00a0?",t,`Passer à ${eur(p.cost)}`,[{id:one.id,kind:"payment",data:{amount:p.cost}}]);
+    else askAlign(n,"Supprimer aussi le paiement\u00a0?",t,"Supprimer le paiement",[{id:one.id,kind:"payment",deleted:true}])},
    del:id&&(()=>{const w=view(),ops=[{id,kind:"step",deleted:true},...w.pays.filter(p=>p.step===id).map(p=>({id:p.id,kind:"payment",deleted:true})),...w.refs.filter(p=>p.step===id).map(p=>({id:p.id,kind:"refund",deleted:true})),...w.tickets.filter(p=>p.step===id).map(p=>({id:p.id,kind:"ticket",deleted:true}))];close();commit(ops)}),delLabel:"Supprimer l'étape et ses paiements"})}
 function payForm(step,id){const v=view(),p=id?v.pays.find(x=>x.id===id):{by:(v.people.find(x=>x.name===S.me)||v.people[0]||{}).id,amount:v.calc[step].left||null,date:today()};if(!p)return;const st=id?p.step:step;
   form({id,data:p,title:id?"Modifier le paiement":"Nouveau paiement",cta:id?"Enregistrer":"Ajouter le paiement",
    fields:()=>[{k:"by",l:"Payé par",t:"select",o:opts(v.people)},{k:"amount",l:"Montant (€)",t:"money",req:1,pos:1,half:1},{k:"date",l:"Date",t:"date",half:1}],
-   save(d){if(Object.keys(d).length)commit([{id:id||uid(),kind:"payment",data:id?d:{ed:v.ed.id,step:st,tri:false,...d}}]);stepSheet(st)},
-   del:id&&(()=>{commit([{id,kind:"payment",deleted:true}]);stepSheet(st)}),delLabel:"Supprimer le paiement"})}
+   save(d){const w=view(),s=w.steps.find(x=>x.id===st),was=id&&w.pays.find(x=>x.id===id),one=was&&s&&d.amount&&s.cost===was.amount&&w.calc[st].pays.length===1;
+    if(Object.keys(d).length)commit([{id:id||uid(),kind:"payment",data:id?d:{ed:v.ed.id,step:st,tri:false,...d}}]);
+    if(one)askAlign(st,"Corriger aussi le coût\u00a0?",`Le coût de l'étape est encore de ${eur(s.cost)}.`,`Passer à ${eur(d.amount)}`,[{id:st,kind:"step",data:{cost:d.amount}}]);else stepSheet(st);
+    if(was&&(d.amount||d.by))triNote(was)},
+   del:id&&(()=>delPay(id)),delLabel:"Supprimer le paiement"})}
 function eventForm(id){const v=view(),e=id?v.events.find(x=>x.id===id):{date:curDay||v.ed.start};if(!e)return;
   form({id,data:e,title:id?"Modifier le moment":"Nouveau moment",cta:id?"Enregistrer":"Ajouter au programme",
    fields:()=>[{k:"title",l:"Quoi",req:1,ph:"Petit-déjeuner"},{k:"date",l:"Jour",t:"date",req:1},{k:"time",l:"Début",t:"time",half:1},{k:"endTime",l:"Fin",t:"time",half:1},{k:"place",l:"Lieu"},{k:"notes",l:"Notes",t:"area",h:"Les participants les verront une fois le programme dévoilé."}],
@@ -689,6 +709,10 @@ function settle(owes){const w=view(),ops=owes.map(o=>{const n=Object.values(w.al
 const A={
   tab(id){S.tab=id;render();scrollTo(0,0)},day(id){curDay=id;if(S.tab!=="prog"){S.tab="prog";scrollTo(0,0)}render()},
   step:stepSheet,event:eventForm,close,newstep:()=>stepForm(),editstep:stepForm,newevent:()=>eventForm(),newpay:id=>payForm(id),pay:id=>payForm(null,id),
+  allqty(id){const s=view().steps.find(x=>x.id===id);if(s)commit([{id,kind:"step",data:{qty:s.need??view().calc[id].who.length}}])},
+  delpay(id,el){if(twice(el,"Confirmer"))delPay(id)},
+  delcost(id,el){if(twice(el,"Appuie encore pour retirer"))commit([{id,kind:"step",data:{cost:null}}])},
+  align(id){const o=alignOps;alignOps=null;if(o){const p=o[0].kind==="payment"&&view().pays.find(x=>x.id===o[0].id);commit(o);stepSheet(id);triNote(p)}else stepSheet(id)},
   edition:()=>editionForm(view().ed.id),newedition:()=>editionForm(),pick(id){S.ed=id;curDay=null;V=null;persist();close();S.tab="home";render()},
   team:teamSheet,person:personForm,newperson:()=>personForm(),
   capprove(id){commit([{id:"claim."+id,kind:"claim",data:{approved:true}}]);toast("Accès validé")},

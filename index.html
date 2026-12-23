@@ -8,31 +8,43 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Comi">
-<meta name="theme-color" content="#FFF0DE">
+<meta name="theme-color" content="#DBE2EF">
 <title>Weekend Comi</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23483432'/%3E%3Cpath d='M12 40h40' stroke='%2396C1C5' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='20' cy='40' r='7' fill='%23483432' stroke='%23FFF0DE' stroke-width='4'/%3E%3Ccircle cx='44' cy='40' r='9' fill='%2396C1C5'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap">
 <style>
-/* Palette « Crème » : #FFF0DE #96C1C5 #694A47 #483432, plus les teintes d'état dérivées */
+/* Palette « Bleu nuit », par défaut : #F9F7F7 #DBE2EF #3F72AF #112D4E, plus les teintes d'état dérivées */
 :root{
+  --ice:#DBE2EF; --paper:#F9F7F7; --night:#112D4E; --soft:#48607F; --line:#BFCBDE;
+  --berry:#A8264A; --berry-bg:#F6D9E1; --fir:#175C50; --fir-bg:#CDE6DF; --amber:#754E00; --amber-bg:#F8E3B5;
+  --sky:#3F72AF; --hero:#112D4E; --hero-ink:#F9F7F7; --hero-soft:#B9C8DE; --btn-ink:#F9F7F7; --berry-btn:#3F72AF;
+  --link:#2F5F9A; --now:#7FA8DB; --rail:#7FA8DB; --nav-ink:#F9F7F7; color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --ice:#0A1B30; --paper:#112D4E; --night:#F9F7F7; --soft:#AFC0D9; --line:#2C4A70;
+  --berry:#FF9DB5; --berry-bg:#4E2036; --fir:#86D3BE; --fir-bg:#174440; --amber:#F0C76E; --amber-bg:#46391A;
+  --hero:#1C426F; --hero-soft:#DBE2EF; --link:#9DBFEA; color-scheme:dark;
+}}
+/* Palette « Crème » : #FFF0DE #96C1C5 #694A47 #483432, à choisir dans Réglages > Couleurs */
+:root[data-palette=creme]{
   --ice:#FFF0DE; --paper:#FFF9F1; --night:#483432; --soft:#694A47; --line:#E6D0BA;
   --berry:#9A3B2B; --berry-bg:#F7D9CC; --fir:#275D62; --fir-bg:#D3E6E5; --amber:#754E00; --amber-bg:#F8DFAE;
   --sky:#96C1C5; --hero:#483432; --hero-ink:#FFF0DE; --hero-soft:#D9C3B4; --btn-ink:#FFF0DE; --berry-btn:#694A47;
-  --link:#694A47; --now:#96C1C5; color-scheme:light;
+  --link:#694A47; --now:#96C1C5; --rail:#96C1C5; --nav-ink:#2A1E1D;
 }
-@media (prefers-color-scheme:dark){:root{
+@media (prefers-color-scheme:dark){:root[data-palette=creme]{
   --ice:#2A1E1D; --paper:#392927; --night:#FFF0DE; --soft:#D3BBAC; --line:#5B4441;
   --berry:#F5A995; --berry-bg:#5C2B22; --fir:#A9D0D3; --fir-bg:#28474A; --amber:#F2CC7E; --amber-bg:#51390F;
-  --hero:#694A47; --hero-soft:#E6D3C5; --btn-ink:#2A1E1D; --berry-btn:#96C1C5; --link:#96C1C5; color-scheme:dark;
+  --hero:#694A47; --hero-soft:#E6D3C5; --btn-ink:#2A1E1D; --berry-btn:#96C1C5; --link:#96C1C5;
 }}
 /* Palette « Glace » : celle d'origine, à choisir dans Réglages > Couleurs */
 :root[data-palette=glace]{
   --ice:#E6EDF2; --paper:#FBFCFD; --night:#16243B; --soft:#54657D; --line:#CBD7E0;
   --berry:#B5174B; --berry-bg:#F8DEE7; --fir:#17614F; --fir-bg:#D6EAE3; --amber:#8A5A00; --amber-bg:#F8E8C6;
   --sky:#9CC3DA; --hero:#16243B; --hero-ink:#F3F8FB; --hero-soft:#A9C0D2; --btn-ink:#fff; --berry-btn:#B5174B;
-  --link:#B5174B; --now:#E5477A;
+  --link:#B5174B; --now:#E5477A; --rail:#9CC3DA; --nav-ink:#2A1E1D;
 }
 @media (prefers-color-scheme:dark){:root[data-palette=glace]{
   --ice:#0F1A2B; --paper:#18263B; --night:#EAF1F6; --soft:#A3B5C7; --line:#2D405A;
@@ -65,7 +77,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .hero-sub button{text-decoration:underline;text-underline-offset:3px;color:var(--hero-ink);min-height:32px}
 .rail{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin:26px -8px 0;position:relative;overflow-x:auto;scrollbar-width:none}
 .stop{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;padding:0 0 4px 8px;min-height:92px;min-width:66px;color:var(--hero-ink)}
-.stop::before{content:"";position:absolute;top:9px;left:0;right:0;height:3px;background:var(--sky)}
+.stop::before{content:"";position:absolute;top:9px;left:0;right:0;height:3px;background:var(--rail)}
 .stop:first-child::before{left:16px}.stop:last-child::before{right:auto;width:16px}
 .stop:only-child::before{display:none}
 .stop i{position:relative;display:block;width:21px;height:21px;border-radius:50%;background:var(--hero);border:4px solid var(--hero-ink)}
@@ -129,7 +141,7 @@ nav{position:fixed;inset:auto 0 0;background:var(--paper);border-top:1px solid v
 nav div{max-width:760px;margin:0 auto;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 nav button{display:grid;justify-items:center;gap:3px;padding:9px 0 8px;min-height:60px;font-size:13px;color:var(--soft);font-weight:560}
 nav button svg{width:23px;height:23px}
-nav button[aria-current=page] svg{width:50px;height:25px;padding:1px 0;border-radius:13px;background:var(--sky);color:#2A1E1D}
+nav button[aria-current=page] svg{width:50px;height:25px;padding:1px 0;border-radius:13px;background:var(--sky);color:var(--nav-ink)}
 nav button[aria-current=page]{color:var(--link);font-weight:700}
 
 dialog{border:0;padding:0;color:inherit;background:var(--paper);width:min(100%,560px);max-width:none;max-height:92dvh;margin:auto auto 0;border-radius:22px 22px 0 0;overflow:auto;overscroll-behavior:contain}
@@ -144,7 +156,7 @@ dialog[open]{animation:up .2s ease-out}
 .trip b{display:block;font-size:28px;font-weight:760;font-stretch:80%;line-height:1.1}
 .trip span{font-size:14px;color:var(--hero-soft);overflow-wrap:anywhere}
 .trip>:last-child{text-align:right}
-.trip .dur{font-size:14px;border-bottom:3px solid var(--sky);padding:0 6px 5px;color:var(--hero-ink);white-space:nowrap}
+.trip .dur{font-size:14px;border-bottom:3px solid var(--rail);padding:0 6px 5px;color:var(--hero-ink);white-space:nowrap}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:7px 16px}
 .facts dt{color:var(--soft)}.facts dd{margin:0;text-align:right;font-weight:560;overflow-wrap:anywhere;white-space:pre-line}
 .item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);min-height:56px}
@@ -173,7 +185,7 @@ fieldset{border:0;padding:0;margin:0}
 .board .clock{font-size:clamp(76px,25vw,130px);line-height:.95;font-weight:800;font-stretch:75%;letter-spacing:-.04em;margin:26px 0 6px}
 .board .soon{font-size:clamp(34px,11vw,56px);letter-spacing:-.02em}
 .board p{color:var(--hero-soft)}
-.dest{display:block;width:100%;border-top:3px solid var(--sky);margin-top:26px;padding-top:16px;min-height:80px}
+.dest{display:block;width:100%;border-top:3px solid var(--rail);margin-top:26px;padding-top:16px;min-height:80px}
 .dest small{display:block;color:var(--hero-soft);font-size:14px}
 .dest b{font-size:28px;line-height:1.15;font-weight:740;font-stretch:85%;overflow-wrap:anywhere}
 .clue{min-height:300px;display:flex;flex-direction:column;justify-content:center;padding:8px 0}
@@ -233,8 +245,9 @@ const PATH={
 const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${PATH[n]||PATH.autre}</svg>`;
 
 /* ---------- Couleurs (choix propre à chaque appareil) ---------- */
-const PALETTES={creme:["Crème",["#FFF0DE","#96C1C5","#694A47","#483432"]],glace:["Glace",["#E6EDF2","#9CC3DA","#B5174B","#16243B"]]};
-let palette=ls.get("comi:palette")==="glace"?"glace":"creme";
+const PALETTES={bleu:["Bleu nuit",["#F9F7F7","#DBE2EF","#3F72AF","#112D4E"]],creme:["Crème",["#FFF0DE","#96C1C5","#694A47","#483432"]],glace:["Glace",["#E6EDF2","#9CC3DA","#B5174B","#16243B"]]};
+const palOk=id=>Object.hasOwn(PALETTES,id)?id:"bleu";
+let palette=palOk(ls.get("comi:palette"));
 function paint(){document.documentElement.dataset.palette=palette;const c=getComputedStyle(document.documentElement).getPropertyValue("--ice").trim();
   $('meta[name="theme-color"]').content=c;if(window.ComiApp&&window.ComiApp.background)window.ComiApp.background(c)}
 paint();matchMedia("(prefers-color-scheme:dark)").addEventListener("change",paint);
@@ -678,7 +691,7 @@ const A={
   gwho(){whoOpen=true;render()},gclaim(id,el){if(twice(el,"Confirmer"))guestClaim(id)},
   gdest(){secretI++;render()},gclue(){clueI++;render()},
   gquit(_,el){if(!twice(el,"Appuie encore pour quitter"))return;clearTimeout(timer);ls.del(skey());const c=ls.get("comi:cfg");if(c&&c.guest)ls.del("comi:cfg");try{history.replaceState(null,"",location.pathname)}catch{}location.reload()},
-  palette(id){palette=id==="glace"?"glace":"creme";ls.set("comi:palette",palette);paint();render()},
+  palette(id){palette=palOk(id);ls.set("comi:palette",palette);paint();render()},
   majcheck:majCheck,majgo(){NATIVE.install()},join:joinForm,setup:setupForm,
   settle(k){const o=owesByPair(view()).find(x=>x.key===k);if(o)settle(o.list)},
   settle1(id,el){const o=view().calc[id]?.owes[+el.dataset.i];if(o)settle([o])},

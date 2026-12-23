@@ -344,7 +344,7 @@ function setHash(){if(S.cfg)try{history.replaceState(null,"",hashOf())}catch{}}
 const NATIVE=window.ComiApp||null; /* présent seulement dans l'app Android */
 const SITE="https://discochaxow.github.io/cockpitcomi-public/"; /* version web, pour les participants */
 const hashOf=()=>"#comi="+enc(S.cfg.guest?{url:S.cfg.url,key:S.cfg.key,guest:S.cfg.guest}:{url:S.cfg.url,key:S.cfg.key,code:S.cfg.code});
-const invite=()=>NATIVE?(S.cfg.web?S.cfg.web+hashOf():"Weekend Comi : installe l'app, touche « Mode essai », puis « J'ai une invitation », et colle ce message en entier.\n"+hashOf()):location.href.split("#")[0]+hashOf();
+const invite=()=>NATIVE?"Weekend Comi, invitation organisateur. Elle donne accès à tout, ne la transfère pas :\n"+SITE+hashOf()+"\n\nSur Android, tu peux aussi installer l'app et coller ce message dans « J'ai une invitation ».":location.href.split("#")[0]+hashOf();
 window.comiBack=()=>{if(dlg.open){close();return true}if(S.tab!=="home"){A.tab("home");return true}return false};
 
 /* ---------- Écrans ---------- */

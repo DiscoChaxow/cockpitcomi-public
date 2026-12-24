@@ -275,7 +275,7 @@ function view(){ if(V)return V;
   v.name=id=>(people.find(p=>p.id===id)||{}).name||"Quelqu'un";
   v.calc={};v.steps.forEach(s=>v.calc[s.id]=calcStep(s,people,v.pays.filter(p=>p.step===s.id),v.refs.filter(r=>r.step===s.id)));
   const c=Object.values(v.calc);
-  v.tot={total:sum(c.map(x=>x.total)),paid:sum(c.map(x=>x.paid)),left:sum(c.map(x=>x.left)),unknown:c.filter(x=>x.unknown).length};
+  v.tot={total:sum(c.map(x=>x.total)),paid:sum(c.map(x=>x.paid)),est:sum(c.map(x=>x.est?x.left:0)),left:sum(c.map(x=>x.left)),unknown:c.filter(x=>x.unknown).length};
   return V=v;
 }
 /* Parts égales au centime près, puis soldes de l'étape, puis virements à faire. */
@@ -290,7 +290,7 @@ function calcStep(s,people,pays,refs){
   const cre=Object.entries(bal).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
   const owes=[];let i=0,j=0;
   while(i<deb.length&&j<cre.length){const m=Math.min(deb[i][1],cre[j][1]);owes.push({step:s.id,from:deb[i][0],to:cre[j][0],amount:m});deb[i][1]-=m;cre[j][1]-=m;if(!deb[i][1])i++;if(!cre[j][1])j++}
-  return{paid,total,left:total-paid,unknown:!off&&s.cost==null,who,owes,pays,refs};
+  return{paid,total,est:!off&&!!s.est&&(s.cost||0)>paid,left:total-paid,unknown:!off&&s.cost==null,who,owes,pays,refs};
 }
 function owesByPair(v){const m={};
   for(const c of Object.values(v.calc))for(const o of c.owes){const[a,b]=[o.from,o.to].sort(),k=a+"|"+b;(m[k]=m[k]||{a,b,net:0,list:[]}).list.push(o);m[k].net+=o.from===a?o.amount:-o.amount}
@@ -407,7 +407,7 @@ function stepSub(s){const a=[];
 function duration(s){if(!s.date||!s.time||!s.endTime)return"";const e=s.endDate||s.date,m=diffD(s.date,e)*1440+toM(s.endTime)-toM(s.time);if(m<=0)return"";const h=Math.floor(m/60),r=m%60;return h?h+"h"+(r?String(r).padStart(2,"0"):""):r+" min"}
 const toM=t=>{const[a,b]=t.split(":").map(Number);return a*60+b};
 function stepRow(s,v){const c=v.calc[s.id],sub=stepSub(s);
-  return`<li${S.flash.has(s.id)?' class="flash"':""}><button class="row" data-a="step" data-id="${esc(s.id)}">${ic(s.type)}<span><strong>${esc(s.title)}</strong><small>${esc(sub||"Date à fixer")}</small>${s.status==="todo"&&s.deadline?`<small>À réserver avant le ${esc(dShort(s.deadline))}</small>`:""}</span><span class="end">${status(s,c)}<small>${c.unknown&&!c.paid?"Prix à saisir":eur(c.total)}</small></span></button></li>`}
+  return`<li${S.flash.has(s.id)?' class="flash"':""}><button class="row" data-a="step" data-id="${esc(s.id)}">${ic(s.type)}<span><strong>${esc(s.title)}</strong><small>${esc(sub||"Date à fixer")}</small>${s.status==="todo"&&s.deadline?`<small>À réserver avant le ${esc(dShort(s.deadline))}</small>`:""}</span><span class="end">${status(s,c)}<small>${c.unknown&&!c.paid?"Prix à saisir":eur(c.total)+(c.est?" estimé":"")}</small></span></button></li>`}
 function programme(v){const out=[];
   for(const s of v.steps){if(!s.date||s.status==="cancelled")continue;const todo=s.status==="todo"?"À réserver":"";
     if(isTrip(s.type)){const d=duration(s);
@@ -431,7 +431,7 @@ function home(v){const pr=programme(v),t=today(),ed=v.ed,n=ed.start?diffD(t,ed.s
   <section><div class="sec-head"><h2>${todo.length?"Reste à réserver":"Tout est réservé"}</h2><button class="link" data-a="tab" data-id="steps">Toutes les étapes</button></div>${todo.length?`<ul class="rows">${todo.map(s=>stepRow(s,v)).join("")}</ul>`:'<p class="empty">Aucune réservation en attente.</p>'}</section>
   <section><div class="sec-head"><h2>Budget</h2><button class="link" data-a="tab" data-id="budget">Détail</button></div>${money(v)}</section>`}
 function money(v){const t=v.tot,p=t.total?Math.round(t.paid/t.total*100):0;
-  return`<dl class="money"><div class="big"><dt>Coût total${t.unknown?" connu":""}</dt><dd>${eur(t.total)}</dd></div><div class="paid"><dt>Déjà payé</dt><dd>${eur(t.paid)}</dd></div><div class="due"><dt>Reste à payer</dt><dd>${eur(t.left)}</dd></div></dl><div class="bar" role="img" aria-label="${p} % payé"><i style="width:${p}%"></i></div>${t.unknown?`<p class="small muted">${t.unknown>1?`${t.unknown} étapes n'ont`:"1 étape n'a"} pas encore de prix.</p>`:""}`}
+  return`<dl class="money"><div class="big"><dt>Coût total${t.unknown?" connu":""}</dt><dd>${eur(t.total)}</dd></div><div class="paid"><dt>Déjà payé</dt><dd>${eur(t.paid)}</dd></div><div class="due"><dt>Reste à payer</dt><dd>${eur(t.left)}</dd></div></dl><div class="bar" role="img" aria-label="${p} % payé"><i style="width:${p}%"></i></div>${t.est?`<p class="small muted">Dont ${eur(t.est)} estimés, à confirmer.</p>`:""}${t.unknown?`<p class="small muted">${t.unknown>1?`${t.unknown} étapes n'ont`:"1 étape n'a"} pas encore de prix.</p>`:""}`}
 function stepsV(v){return`<div class="sec-head"><h2>Étapes</h2><button class="btn sm" data-a="newstep">Ajouter une étape</button></div>
   ${Object.entries(PHASES).map(([k,l])=>{const a=v.steps.filter(s=>(s.phase||"place")===k);return`<section style="margin-top:20px"><h2 style="font-size:18px;margin-bottom:8px">${l}</h2>${a.length?`<ul class="rows">${a.map(s=>stepRow(s,v)).join("")}</ul>`:'<p class="empty">Aucune étape ici.</p>'}</section>`}).join("")}`}
 let curDay=null;
@@ -540,7 +540,7 @@ function budgetV(v){const ow=owesByPair(v),notIn=v.pays.filter(p=>!p.tri);const 
   <section><h2>Remboursements</h2><p class="small muted" style="margin:4px 0 8px">Calculés sur ce qui est déjà payé, étape par étape.</p>
   ${ow.length?ow.map(o=>`<div class="item"><span>${o.amount?`<strong>${esc(v.name(o.from))}</strong> doit <strong>${eur(o.amount)}</strong> à <strong>${esc(v.name(o.to))}</strong>`:`${esc(v.name(o.from))} et ${esc(v.name(o.to))} sont quittes`}</span><button class="btn alt sm" data-a="settle" data-id="${esc(o.key)}">${o.amount?"Remboursé":"Solder"}</button></div>`).join(""):`<p class="empty">${v.pays.length?(v.people.length>1?"Tout le monde est remboursé.":"Ajoute les participants pour calculer qui doit quoi."):"Rien à rembourser : aucun paiement saisi."}</p>`}</section>
   <section><div class="sec-head"><h2>Tricount</h2>${trik(v)}</div>${notIn.length?`<p class="small muted">Le montant est copié : colle-le dans une nouvelle dépense, puis coche « Saisi ». Tout le groupe lit les titres, alors ne cite pas la destination.</p>${notIn.map(p=>triRow(v,p)).join("")}`:`<p class="empty">${v.pays.length?"Tous les paiements sont dans Tricount.":"Les paiements à saisir apparaîtront ici."}</p>`}</section>
-  <section><h2 style="margin-bottom:8px">Par étape</h2><ul class="rows">${v.steps.map(s=>{const c=v.calc[s.id];return`<li><button class="row" data-a="step" data-id="${esc(s.id)}">${ic(s.type)}<span><strong>${esc(s.title)}</strong><small>${c.paid?"Payé "+eur(c.paid):"Rien de payé"}${c.owes.length?", à rembourser "+eur(sum(c.owes.map(o=>o.amount))):""}</small></span><span class="end">${c.unknown&&!c.paid?"Prix à saisir":eur(c.total)}<small>${c.left?"Reste "+eur(c.left):c.unknown?"":c.total?"Soldé":""}</small></span></button></li>`}).join("")}</ul></section>
+  <section><h2 style="margin-bottom:8px">Par étape</h2><ul class="rows">${v.steps.map(s=>{const c=v.calc[s.id];return`<li><button class="row" data-a="step" data-id="${esc(s.id)}">${ic(s.type)}<span><strong>${esc(s.title)}</strong><small>${c.paid?"Payé "+eur(c.paid):"Rien de payé"}${c.owes.length?", à rembourser "+eur(sum(c.owes.map(o=>o.amount))):""}</small></span><span class="end">${c.unknown&&!c.paid?"Prix à saisir":eur(c.total)}<small>${c.est&&!c.paid?"Estimé":c.left?"Reste "+eur(c.left)+(c.est?" estimés":""):c.unknown?"":c.total?"Soldé":""}</small></span></button></li>`}).join("")}</ul></section>
   ${v.people.length?`<section><h2 style="margin-bottom:8px">Par personne</h2>${v.people.map(p=>`<div class="item"><strong>${esc(p.name)}</strong><span style="text-align:right">Sa part ${eur(share[p.id])}<small class="muted" style="display:block">A avancé ${eur(adv[p.id])}</small></span></div>`).join("")}</section>`:""}`}
 
 function render(){if(S.cfg&&S.cfg.guest)return renderGuest();const v=view();renderTop();
@@ -580,7 +580,7 @@ function stepSheet(id){open({live:true,title:()=>view().steps.find(s=>s.id===id)
   <dl class="facts">${f.map(x=>`<dt>${esc(x[0])}</dt><dd>${x[2]?x[1]:esc(x[1])}</dd>`).join("")}</dl>
   ${/^https:\/\//.test(s.link||"")?`<p style="margin-top:14px"><a class="btn alt wide" href="${esc(s.link)}" target="_blank" rel="noopener noreferrer">${isAirbnb(s.link)?"Ouvrir l'annonce Airbnb":"Ouvrir la réservation"}</a></p>`:s.type==="logement"?`<p style="margin-top:14px"><button class="btn alt wide" data-a="editstep" data-id="${esc(id)}">Ajouter le lien Airbnb</button></p>`:""}
   ${lack?`<p style="margin-top:14px"><button class="btn alt wide" data-a="allqty" data-id="${esc(id)}">C'est réservé pour tous : ${need} sur ${need}</button></p>`:""}
-  <h3>Paiements</h3><dl class="facts" style="margin-bottom:10px"><dt>Coût total</dt><dd>${c.unknown&&!c.paid?"À saisir":eur(c.total)}</dd><dt>Déjà payé</dt><dd>${eur(c.paid)}</dd><dt>Reste à payer</dt><dd style="color:var(--${c.left?"berry":"fir"})">${c.unknown&&!c.paid?"–":eur(c.left)}</dd></dl>
+  <h3>Paiements</h3><dl class="facts" style="margin-bottom:10px"><dt>Coût ${c.est?"estimé":"total"}</dt><dd>${c.unknown&&!c.paid?"À saisir":eur(c.total)}</dd><dt>Déjà payé</dt><dd>${eur(c.paid)}</dd><dt>Reste à payer</dt><dd style="color:var(--${c.left?"berry":"fir"})">${c.unknown&&!c.paid?"–":eur(c.left)}</dd></dl>
   ${s.cost!=null&&!c.pays.length?`<p style="margin-bottom:8px"><button class="btn alt sm" data-a="delcost" data-id="${esc(id)}">Retirer le coût de ${eur(s.cost)}</button></p>`:""}
   ${c.pays.map(p=>`<div class="item" style="flex-wrap:wrap"><span style="flex-basis:100%"><strong>${esc(v.name(p.by))}, ${eur(p.amount)}</strong>${p.date?`<small class="muted" style="display:block">${esc(dShort(p.date))}</small>`:""}</span><button class="btn alt sm" style="flex:none" data-a="pay" data-id="${esc(p.id)}">Modifier</button><button class="danger" data-a="delpay" data-id="${esc(p.id)}">Supprimer</button><label class="check small" style="margin-left:auto"><input type="checkbox" data-c="tri" data-id="${esc(p.id)}" ${p.tri?"checked":""}>Dans Tricount</label></div>`).join("")}
   <button class="btn alt wide" style="margin-top:8px" data-a="${v.people.length?"newpay":"team"}" data-id="${esc(id)}">${v.people.length?"Ajouter un paiement":"Ajouter d'abord les participants"}</button>
@@ -621,7 +621,7 @@ const triNote=p=>{if(p&&p.tri)toast("Pense à corriger aussi Tricount")};
 function askAlign(step,title,text,yes,ops){alignOps=ops;open({live:false,title,body:()=>`<p>${esc(text)}</p><div class="actions"><button class="btn" data-a="align" data-id="${esc(step)}">${esc(yes)}</button><button class="btn alt" data-a="step" data-id="${esc(step)}">Laisser</button></div>`})}
 function delPay(id){const v=view(),p=v.pays.find(x=>x.id===id);if(!p)return;const s=v.steps.find(x=>x.id===p.step),c=v.calc[p.step];
   commit([{id,kind:"payment",deleted:true}]);
-  if(s&&c.pays.length===1&&s.cost===p.amount)askAlign(s.id,"Retirer aussi le coût\u00a0?",`Le paiement est supprimé. Le coût de l'étape est encore de ${eur(s.cost)}.`,"Retirer le coût",[{id:s.id,kind:"step",data:{cost:null}}]);else stepSheet(p.step);
+  if(s&&c.pays.length===1&&s.cost===p.amount)askAlign(s.id,"Retirer aussi le coût\u00a0?",`Le paiement est supprimé. Le coût de l'étape est encore de ${eur(s.cost)}.`,"Retirer le coût",[{id:s.id,kind:"step",data:{cost:null,est:""}}]);else stepSheet(p.step);
   triNote(p)}
 function stepForm(id){const v=view(),s=id?v.steps.find(x=>x.id===id):{type:"train",phase:"aller",status:"todo",date:v.ed.start,endDate:v.ed.start};if(!s)return;
   form({id,data:s,title:id?"Modifier l'étape":"Nouvelle étape",cta:id?"Enregistrer":"Ajouter l'étape",redraw:["type"],
@@ -634,7 +634,7 @@ function stepForm(id){const v=view(),s=id?v.steps.find(x=>x.id===id):{type:"trai
     ...(lo?[{k:"link",l:"Lien Airbnb (ou autre site)",t:"url",ph:"https://www.airbnb.fr/…",h:"Tu peux coller le message partagé par Airbnb en entier."}]:[]),
     {k:"date",l:lo?"Date d'arrivée":tr?"Date de départ":"Date",t:"date",half:1},{k:"time",l:lo?"Heure d'arrivée":tr?"Heure de départ":"Heure",t:"time",half:1},
     ...(tr||lo?[{k:"endDate",l:lo?"Date de départ":"Date d'arrivée",t:"date",half:1}]:[]),{k:"endTime",l:lo?"Heure de départ":tr?"Heure d'arrivée":"Heure de fin",t:"time",half:tr||lo},
-    {k:"cost",l:"Coût total (€)",t:"money",half:1,ph:"240"},{k:"deadline",l:"Réserver avant le",t:"date",half:1},
+    {k:"cost",l:"Coût total (€)",t:"money",half:1,ph:"240"},{k:"est",l:"Ce prix est",t:"select",o:{"":"Exact","1":"Estimé"},half:1},{k:"deadline",l:"Réserver avant le",t:"date"},
     ...(v.people.length?[{k:"owner",l:"Responsable",t:"select",o:opts(v.people,"Personne en particulier")},{k:"who",l:"Pour qui",t:"who",p:v.people}]:[]),
     {k:"ref",l:"Référence de réservation"},...(lo?[]:[{k:"link",l:"Lien de réservation",t:"url",ph:"https://"}]),{k:"notes",l:"Notes",t:"area"}]},
    check(d){const tr=isTrip(d.type)||d.type==="logement";if(tr&&d.date&&d.endDate&&(d.endDate<d.date||(d.endDate===d.date&&d.time&&d.endTime&&d.endTime<=d.time)))throw Error(d.type==="logement"?"Le départ doit être après l'arrivée.":"L'arrivée doit être après le départ.")},
@@ -649,7 +649,9 @@ function payForm(step,id){const v=view(),p=id?v.pays.find(x=>x.id===id):{by:(v.p
    fields:()=>[{k:"by",l:"Payé par",t:"select",o:opts(v.people)},{k:"amount",l:"Montant (€)",t:"money",req:1,pos:1,half:1},{k:"date",l:"Date",t:"date",half:1}],
    save(d){const w=view(),s=w.steps.find(x=>x.id===st),was=id&&w.pays.find(x=>x.id===id),one=was&&s&&d.amount&&s.cost===was.amount&&w.calc[st].pays.length===1;
     if(Object.keys(d).length)commit([{id:id||uid(),kind:"payment",data:id?d:{ed:v.ed.id,step:st,tri:false,...d}}]);
-    if(one)askAlign(st,"Corriger aussi le coût\u00a0?",`Le coût de l'étape est encore de ${eur(s.cost)}.`,`Passer à ${eur(d.amount)}`,[{id:st,kind:"step",data:{cost:d.amount}}]);else stepSheet(st);
+    const got=id||!s||!s.est?0:view().calc[st].paid;
+    if(got)askAlign(st,"C'est le prix final\u00a0?",`Le prix estimé était de ${eur(s.cost)}. Payé pour l'instant : ${eur(got)}.`,`Oui, ${eur(got)}`,[{id:st,kind:"step",data:{cost:got,est:""}}]);
+    else if(one)askAlign(st,"Corriger aussi le coût\u00a0?",`Le coût de l'étape est encore de ${eur(s.cost)}.`,`Passer à ${eur(d.amount)}`,[{id:st,kind:"step",data:{cost:d.amount}}]);else stepSheet(st);
     if(was&&(d.amount||d.by))triNote(was)},
    del:id&&(()=>delPay(id)),delLabel:"Supprimer le paiement"})}
 function eventForm(id){const v=view(),e=id?v.events.find(x=>x.id===id):{date:curDay||v.ed.start};if(!e)return;
@@ -711,7 +713,7 @@ const A={
   step:stepSheet,event:eventForm,close,newstep:()=>stepForm(),editstep:stepForm,newevent:()=>eventForm(),newpay:id=>payForm(id),pay:id=>payForm(null,id),
   allqty(id){const s=view().steps.find(x=>x.id===id);if(s)commit([{id,kind:"step",data:{qty:s.need??view().calc[id].who.length}}])},
   delpay(id,el){if(twice(el,"Confirmer"))delPay(id)},
-  delcost(id,el){if(twice(el,"Appuie encore pour retirer"))commit([{id,kind:"step",data:{cost:null}}])},
+  delcost(id,el){if(twice(el,"Appuie encore pour retirer"))commit([{id,kind:"step",data:{cost:null,est:""}}])},
   align(id){const o=alignOps;alignOps=null;if(o){const p=o[0].kind==="payment"&&view().pays.find(x=>x.id===o[0].id);commit(o);stepSheet(id);triNote(p)}else stepSheet(id)},
   edition:()=>editionForm(view().ed.id),newedition:()=>editionForm(),pick(id){S.ed=id;curDay=null;V=null;persist();close();S.tab="home";render()},
   team:teamSheet,person:personForm,newperson:()=>personForm(),

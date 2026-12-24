@@ -273,13 +273,13 @@ const carType=s=>{if(s.type!=="autre"||(s.phase!=="aller"&&s.phase!=="retour")||
 let V=null;
 function view(){ if(V)return V;
   const all={...S.rows};S.outbox.forEach(o=>applyOp(all,o));
-  const by={edition:[],person:[],step:[],payment:[],refund:[],event:[],ticket:[],clue:[],claim:[]};
+  const by={edition:[],person:[],step:[],payment:[],refund:[],event:[],ticket:[],clue:[],claim:[],file:[]};
   for(const r of Object.values(all))if(!r.deleted&&by[r.kind])by[r.kind].push({id:r.id,...r.data});
   by.edition.sort((a,b)=>(b.start||"").localeCompare(a.start||""));
   const ed=by.edition.find(e=>e.id===S.ed)||by.edition[0]||null;
   const mine=k=>by[k].filter(x=>ed&&x.ed===ed.id);
   const people=mine("person").sort((a,b)=>(a.name||"").localeCompare(b.name||"","fr"));
-  const v={all,editions:by.edition,ed,people,steps:mine("step").map(s=>s.est?{...s,cost:null,estCost:s.estCost??s.cost,old:1}:s).map(carType),pays:mine("payment"),refs:mine("refund"),events:mine("event"),tickets:mine("ticket"),claims:mine("claim").filter(c=>c.hash),clues:mine("clue").sort((a,b)=>a.id.localeCompare(b.id))};
+  const v={all,editions:by.edition,ed,people,steps:mine("step").map(s=>s.est?{...s,cost:null,estCost:s.estCost??s.cost,old:1}:s).map(carType),pays:mine("payment"),refs:mine("refund"),events:mine("event"),tickets:mine("ticket"),files:mine("file").sort((a,b)=>(a.name||"").localeCompare(b.name||"","fr")),claims:mine("claim").filter(c=>c.hash),clues:mine("clue").sort((a,b)=>a.id.localeCompare(b.id))};
   const PH={aller:0,place:1,retour:2};
   v.steps.sort((a,b)=>(PH[a.phase]??1)-(PH[b.phase]??1)||(a.date||"9").localeCompare(b.date||"9")||(a.time||"99").localeCompare(b.time||"99")||(a.title||"").localeCompare(b.title||""));
   v.name=id=>(people.find(p=>p.id===id)||{}).name||"Quelqu'un";
@@ -312,8 +312,8 @@ function commit(ops){
 }
 
 /* ---------- Synchronisation ---------- */
-async function rpc(cfg,fn,body){
-  const c=new AbortController,t=setTimeout(()=>c.abort(),12000);
+async function rpc(cfg,fn,body,ms=12000){
+  const c=new AbortController,t=setTimeout(()=>c.abort(),ms);
   try{const r=await fetch(cfg.url+"/rest/v1/rpc/"+fn,{method:"POST",signal:c.signal,headers:{apikey:cfg.key,"Content-Type":"application/json"},body:JSON.stringify(body)});
     const txt=await r.text();let j=null;try{j=JSON.parse(txt)}catch{}
     if(!r.ok){const e=new Error((j&&(j.message||j.msg))||"Erreur "+r.status);e.status=r.status;e.code=j&&j.code;throw e}
@@ -355,7 +355,7 @@ async function sync(){
 }
 const sortK=o=>Object.keys(o).sort().map(k=>[k,o[k]]);
 function label(r){const d=r.data;if(r.kind==="payment"||r.kind==="refund"){const s=S.rows[d.step];return(r.kind==="payment"?"un paiement":"un remboursement")+(s?", "+s.data.title:"")}
-  if(r.kind==="ticket")return"un billet";if(r.kind==="claim")return"l'accès d'un participant";if(r.kind==="clue")return"les indices";
+  if(r.kind==="ticket")return"un billet";if(r.kind==="file")return"les PDF";if(r.kind==="claim")return"l'accès d'un participant";if(r.kind==="clue")return"les indices";
   return r.kind==="edition"?"les infos de l'édition":r.kind==="person"?"l'équipe":d.title||"le programme"}
 function setStatus(s){if(S.status!==s||s!=="ok"){S.status=s;renderTop()}}
 addEventListener("visibilitychange",()=>{if(!document.hidden){render();sync()}else clearTimeout(timer)});
@@ -529,16 +529,48 @@ const tripBox=s=>`<div class="trip"><div><b>${s.time?hm(s.time):"--h--"}</b><spa
 function passSheet(id){open({live:true,title:()=>"Billets de "+view().name(id),body(){const v=view(),p=v.people.find(x=>x.id===id);if(!p)return null;const t=tripsOf(v,id);
   return`${t.map(s=>{const k=ticketOf(v,s.id,id);return`<div class="pass">${tripBox(s)}<strong>${esc(s.title)}${s.number?`, ${VEH[s.type]} ${esc(s.number)}`:""}</strong><p class="small muted">${s.date?cap(dLong(s.date)):"Date à fixer"}</p>
     ${k?`<dl class="facts" style="margin-top:8px"><dt>Place</dt><dd>${esc(k.seat||"Non précisée")}</dd>${k.ref?`<dt>Référence</dt><dd>${esc(k.ref)}</dd>`:s.ref?`<dt>Réf. du trajet (organisateurs)</dt><dd>${esc(s.ref)}</dd>`:""}${k.notes?`<dt>Notes</dt><dd>${esc(k.notes)}</dd>`:""}</dl>`:'<p style="margin-top:8px"><span class="tag bad">Pas de billet</span></p>'}
-    <div class="actions" style="margin-top:12px">${k&&/^https:\/\//.test(k.link||"")?`<a class="btn sm" href="${esc(k.link)}" target="_blank" rel="noopener noreferrer">Ouvrir le billet</a>`:""}<button class="btn alt sm" data-a="ticket" data-id="${esc(s.id)}" data-p="${esc(id)}" data-back="p">${k?"Modifier":"Ajouter le billet"}</button></div></div>`}).join("")||'<p class="muted">Aucun train ni avion ne concerne cette personne. Ajoute le trajet dans Étapes.</p>'}
+    ${filesOf(v,s.id,id).map(f=>pdfRow(f,1)).join("")}
+    <div class="actions" style="margin-top:12px"><button class="btn sm" data-a="addpdf" data-id="${esc(s.id)}" data-p="${esc(id)}">Ajouter le PDF</button>${k&&/^https:\/\//.test(k.link||"")?`<a class="btn sm" href="${esc(k.link)}" target="_blank" rel="noopener noreferrer">Ouvrir le billet</a>`:""}<button class="btn alt sm" data-a="ticket" data-id="${esc(s.id)}" data-p="${esc(id)}" data-back="p">${k?"Place et infos":"Ajouter sans PDF"}</button></div></div>`}).join("")+(t.length?`<p class="small muted">N'ajoute que le billet de ${esc(p.name)} : cette personne pourra ouvrir le PDF après le dévoilement. Un PDF de groupe montrerait les billets des autres.</p>`:"")||'<p class="muted">Aucun train ni avion ne concerne cette personne. Ajoute le trajet dans Étapes.</p>'}
   ${claimText(v,id)?`<h3>Accès participant</h3><p class="muted">${claimOf(v,id)?claimOf(v,id).approved?"Ce nom est lié à un téléphone, qui verra ces billets une fois le programme dévoilé.":"Un téléphone a choisi ce nom après le dévoilement. Vérifie avec la personne avant de valider : il verra ses billets.":"Personne n'a encore choisi ce nom sur le lien participants."}</p>${claimOf(v,id)?`<div class="actions" style="margin-top:12px">${claimOf(v,id).approved?"":`<button class="btn sm" data-a="capprove" data-id="${esc(id)}">Valider</button>`}<button class="btn alt sm" data-a="crelease" data-id="${esc(id)}">Libérer ce nom</button></div>`:""}`:""}
   <p style="text-align:center;margin-top:8px"><button class="link" data-a="person" data-id="${esc(id)}">Modifier le prénom ou retirer</button></p>`}})}
-const needDb=()=>{if(!S.cfg||S.dbv>=3)return false;open({live:false,title:"Base à mettre à jour",body:()=>'<p>Cette fonction demande une petite mise à jour de la base. Lance le script « mise-a-jour-3.sql » dans Supabase, SQL Editor, puis rouvre l\'app.</p>'});return true};
+const needDb=(n=3)=>{if(!S.cfg||S.dbv>=n)return false;open({live:false,title:"Base à mettre à jour",body:()=>'<p>Cette fonction demande une petite mise à jour de la base. Lance le script « mise-a-jour-4.sql » dans Supabase, SQL Editor, puis rouvre l\'app.</p>'});return true};
+const ticketId=(v,step,person)=>["t",step,person,Object.values(v.all).filter(r=>r.kind==="ticket"&&r.data.step===step&&r.data.person===person&&r.deleted).length].join(".");
+/* ---------- PDF : contenu dans la base, copie gardée sur l'appareil pour rouvrir sans réseau ---------- */
+const PDF_MAX=5e6,filesOf=(v,step,person)=>v.files.filter(f=>f.step===step&&(f.person||null)===(person||null));
+const fsize=n=>n>=1e6?(n/1e6).toFixed(1).replace(".",",")+" Mo":Math.max(1,Math.round((n||0)/1e3))+" ko";
+const pdfKey=id=>"https://comi.invalid/pdf/"+encodeURIComponent(id);
+const pdfStore=async()=>{try{return await caches.open("comi-pdf")}catch{return null}};
+async function pdfKeep(ids){const c=await pdfStore();if(c)for(const k of await c.keys())if(!ids.some(i=>pdfKey(i)===k.url))await c.delete(k)}
+async function pdfGet(id){const c=await pdfStore(),hit=c&&await c.match(pdfKey(id)).catch(()=>null);if(hit)return hit.blob();const cfg=S.cfg;
+  const b=await rpc(cfg,cfg.guest?"comi_file_guest":"comi_file_get",cfg.guest?{p_code:cfg.guest,p_token:token(),p_id:id}:{p_code:cfg.code,p_id:id},90000);
+  const blob=new Blob([Uint8Array.from(atob(b),x=>x.charCodeAt(0))],{type:"application/pdf"});if(c)try{await c.put(pdfKey(id),new Response(blob))}catch{}return blob}
+const b64=blob=>new Promise((ok,no)=>{const r=new FileReader;r.onload=()=>ok(r.result.slice(r.result.indexOf(",")+1));r.onerror=()=>no(r.error);r.readAsDataURL(blob)});
+const pdfErr=e=>/fichier_absent/.test(e.message)?"Ce PDF n'existe plus.":/pas_un_pdf/.test(e.message)?"Ce fichier n'est pas un PDF.":/trop_gros/.test(e.message)?"Ce PDF est trop lourd (5 Mo maximum).":/espace_plein/.test(e.message)?"Plus de place : supprime d'abord des PDF.":e.status===404?"La base doit être mise à jour (mise-a-jour-4.sql).":explain(e);
+let pdfUrl="";
+async function pdfOpen(id){const g=S.cfg&&S.cfg.guest,f=(g?S.g.files||[]:view().files).find(x=>x.id===id);if(!f)return;toast("Ouverture du PDF…");
+  try{const blob=await pdfGet(id),name=(f.name||"document").replace(/\.pdf$/i,"")+".pdf";
+    if(NATIVE&&NATIVE.pdf)return NATIVE.pdf(name,await b64(blob));
+    if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(blob);const file=new File([blob],name,{type:"application/pdf"}),sh=navigator.canShare&&navigator.canShare({files:[file]});pdfFile=file;
+    open({live:false,title:"PDF prêt",body:()=>`<p style="overflow-wrap:anywhere">${esc(name)}</p><div style="display:grid;gap:10px;margin-top:16px"><a class="btn wide" href="${pdfUrl}" target="_blank" rel="noopener">Ouvrir</a>${sh?'<button class="btn alt wide" data-a="pdfshare">Enregistrer ou envoyer</button>':`<a class="btn alt wide" href="${pdfUrl}" download="${esc(name)}">Télécharger</a>`}${g?"":`<button class="btn alt wide" data-a="${f.person?"passes":"step"}" data-id="${esc(f.person||f.step)}">Retour</button>`}</div>`})
+  }catch(e){toast(pdfErr(e))}}
+let pdfFile=null,pdfInput=null,pdfBusy=false;
+function pdfAdd(step,person){if(!S.cfg)return toast("Active d'abord la base commune, dans les réglages.");if(needDb(4)||pdfBusy)return;
+  if(pdfInput)pdfInput.remove();const i=pdfInput=document.createElement("input");i.type="file";i.accept="application/pdf,.pdf";i.hidden=true;i.id="pdf-in";document.body.append(i);
+  i.onchange=async()=>{const f=i.files[0];if(!f)return;if(f.size>PDF_MAX)return toast("Ce PDF est trop lourd (5 Mo maximum).");
+    pdfBusy=true;toast("Envoi du PDF…");const v=view(),cfg=S.cfg;
+    try{if(await f.slice(0,5).text()!=="%PDF-")throw Error("pas_un_pdf");
+      await rpc(cfg,"comi_file_put",{p_code:cfg.code,p_id:"f."+uid(),p_data:{ed:v.ed.id,step,person:person||null,name:f.name.slice(0,120),upBy:S.me||null},p_b64:await b64(f)},120000);
+      if(cfg!==S.cfg)return;if(person&&!ticketOf(view(),step,person))commit([{id:ticketId(view(),step,person),kind:"ticket",data:{ed:v.ed.id,step,person}}]);else await sync();toast("PDF ajouté")}
+    catch(e){toast(pdfErr(e))}finally{pdfBusy=false}};
+  i.click()}
+const pdfRow=(f,del)=>`<div class="item"><button class="link" style="text-align:left;overflow-wrap:anywhere" data-a="pdf" data-id="${esc(f.id)}"><span>${esc(f.name||"PDF")}<small class="muted" style="display:block;font-weight:400">${fsize(f.size)}</small></span></button>${del?`<button class="danger" data-a="delpdf" data-id="${esc(f.id)}">Supprimer</button>`:""}</div>`;
+const dropFiles=(v,t)=>v.files.filter(t).map(f=>({id:f.id,kind:"file",deleted:true}));
 function ticketForm(step,person,back){if(needDb())return;const v=view(),k=ticketOf(v,step,person),s=v.steps.find(x=>x.id===step),done=()=>back==="p"?passSheet(person):stepSheet(step);if(!s)return;
-  const n=Object.values(v.all).filter(r=>r.kind==="ticket"&&r.data.step===step&&r.data.person===person&&r.deleted).length,id=k?k.id:["t",step,person,n].join(".");
+  const id=k?k.id:ticketId(v,step,person);
   form({id:k?id:null,data:k||{},title:`${s.title}, ${v.name(person)}`,cta:k?"Enregistrer":"Ajouter le billet",
    fields:()=>[{k:"seat",l:"Place",ph:s.type==="train"?"Voiture 5, place 62":"14C"},{k:"ref",l:"Référence du billet",h:"Visible par cette personne une fois le programme dévoilé. Si la commande est groupée, laisse vide : la référence ouvrirait les billets de tout le monde."},{k:"link",l:"Lien vers le billet",t:"url",ph:"https://",h:"Visible par cette personne aussi."},{k:"notes",l:"Notes",t:"area",h:"Visibles par cette personne aussi."}],
    save(p){if(!k||Object.keys(p).length)commit([{id,kind:"ticket",data:k?p:{ed:v.ed.id,step,person,...p}}]);done()},
-   del:k&&(()=>{commit([{id,kind:"ticket",deleted:true}]);done()}),delLabel:"Supprimer le billet"})}
+   del:k&&(()=>{commit([{id,kind:"ticket",deleted:true},...dropFiles(view(),f=>f.step===step&&f.person===person)]);done()}),delLabel:"Supprimer le billet et ses PDF"})}
 
 /* Vue participants, côté organisateurs. */
 const CLUES=["C'est clairement pas sur la Lune. Cherche encore.","On y respire de l'oxygène. Enfin, normalement.","Le nom de la destination contient au moins une voyelle.","Il y a un nord, un sud, un est et un ouest. On n'en dira pas plus.","Napoléon n'y a probablement jamais fait de karaoké.","Le soleil s'y lève le matin. Toi, c'est moins sûr.","Ce n'est pas l'Atlantide. On a appelé, c'était complet.","On peut y aller sans fusée. La fusée était hors budget.","Les habitants y mangent plusieurs fois par jour.","Si tu tournes quatre fois à gauche, tu reviens au même endroit. Là-bas aussi.","Un pigeon pourrait y aller. Il n'a pas souhaité commenter.","Ce n'est pas chez ta mère. Elle a dit non."];
@@ -566,8 +598,11 @@ const twice=(el,msg)=>{if(el.dataset.ok==="1"){delete el.dataset.ok;return true}
 const token=()=>{let t=ls.get("comi:gt");if(!/^[0-9a-f]{48}$/.test(t||"")){t=S.gt||uid()+uid();ls.set("comi:gt",t)}return S.gt=t};
 async function guestGet(cfg){if(S.oldDb!==cfg.url)try{return await rpc(cfg,"comi_guest",{p_code:cfg.guest,p_token:token()})}catch(e){if(e.status!==404)throw e;S.oldDb=cfg.url}return rpc(cfg,"comi_guest",{p_code:cfg.guest})}
 function guestStart(cfg){clearTimeout(timer);S.cfg=cfg;S.tab="home";S.status="wait";S.g=(ls.get(skey())||{}).g||null;const c=ls.get("comi:cfg");if(!c||c.guest)ls.set("comi:cfg",cfg);setHash();render();guestSync()}
+/* Garde les billets du participant sur son téléphone, pour le jour du départ. */
+let ahead=false;const tried=new Set;
+async function pdfAhead(cfg){if(ahead||!S.g)return;ahead=true;try{const ids=(S.g.files||[]).map(f=>f.id);await pdfKeep(ids);for(const i of ids)if(cfg===S.cfg&&!tried.has(i)){tried.add(i);await pdfGet(i)}}catch{}finally{ahead=false}}
 async function guestSync(){if(busy)return;busy=true;clearTimeout(timer);const cfg=S.cfg;
-  try{const g=await guestGet(cfg);if(cfg===S.cfg){const was=S.g&&S.g.revealed,ch=JSON.stringify(g)!==JSON.stringify(S.g);S.g=g;S.status="ok";fails=0;ls.set(skey(),{g});if(ch)render();else renderTop();if(ch&&g.revealed&&was===false)toast("Le programme est dévoilé !")}}
+  try{const g=await guestGet(cfg);if(cfg===S.cfg){const was=S.g&&S.g.revealed,ch=JSON.stringify(g)!==JSON.stringify(S.g);S.g=g;S.status="ok";fails=0;ls.set(skey(),{g});if(ch)render();else renderTop();pdfAhead(cfg);if(ch&&g.revealed&&was===false)toast("Le programme est dévoilé !")}}
   catch(e){fails++;S.err=/code_invalide/.test(e.message)?"Ce lien ne marche plus. Demande le nouveau à l'organisation.":explain(e);if(/code_invalide/.test(e.message)){S.g=null;ls.del(skey())}S.status="off";render()}
   finally{busy=false;if(S.cfg===cfg&&!document.hidden)timer=setTimeout(guestSync,fails?Math.min(60000,5000*2**fails):15000)}}
 const SECRET=["Classée secrète","Bien essayé","Toujours pas","Insister ne sert à rien","Demande au pigeon","Tu chauffes. Non, en fait."];let secretI=0,clueI=0;
@@ -590,7 +625,7 @@ function guestWho(g){if(!g.people||!g.people.length)return"";const me=g.people.f
   <p class="muted small" style="margin-top:10px">Ton nom est déjà pris ? Préviens l'organisation, elle peut le libérer.</p></section>`}
 function guestMine(g){if(!g.me)return`<h2>Mes billets</h2>${guestWho(g)}`;if(!g.approved)return'<h2>Mes billets</h2><p class="muted" style="margin-top:8px">L\'organisation doit valider ton nom avant d\'afficher tes billets. Un petit message peut accélérer les choses.</p>';
   const m=g.mine.map(k=>({k,s:g.steps.find(s=>s.id===k.step)})).filter(x=>x.s).sort((a,b)=>((a.s.date||"")+(a.s.time||"")).localeCompare((b.s.date||"")+(b.s.time||"")));
-  return`<h2 style="margin-bottom:12px">Mes billets</h2>${m.map(({k,s})=>`<div class="pass" style="background:var(--paper)">${tripBox(s)}<strong>${esc(s.title)}${s.number?`, ${VEH[s.type]||"n°"} ${esc(s.number)}`:""}</strong><p class="small muted">${s.date?cap(dLong(s.date)):"Date à fixer"}</p><dl class="facts" style="margin-top:8px"><dt>Place</dt><dd>${esc(k.seat||"Non précisée")}</dd>${k.ref?`<dt>Référence</dt><dd>${esc(k.ref)}</dd>`:""}${k.notes?`<dt>Notes</dt><dd>${esc(k.notes)}</dd>`:""}</dl>${/^https:\/\//.test(k.link||"")?`<div class="actions" style="margin-top:12px"><a class="btn sm" href="${esc(k.link)}" target="_blank" rel="noopener noreferrer">Ouvrir le billet</a></div>`:""}</div>`).join("")||'<p class="empty">Aucun billet à ton nom pour le moment.</p>'}`}
+  return`<h2 style="margin-bottom:12px">Mes billets</h2>${m.map(({k,s})=>`<div class="pass" style="background:var(--paper)">${tripBox(s)}<strong>${esc(s.title)}${s.number?`, ${VEH[s.type]||"n°"} ${esc(s.number)}`:""}</strong><p class="small muted">${s.date?cap(dLong(s.date)):"Date à fixer"}</p><dl class="facts" style="margin-top:8px"><dt>Place</dt><dd>${esc(k.seat||"Non précisée")}</dd>${k.ref?`<dt>Référence</dt><dd>${esc(k.ref)}</dd>`:""}${k.notes?`<dt>Notes</dt><dd>${esc(k.notes)}</dd>`:""}</dl>${/^https:\/\//.test(k.link||"")?`<div class="actions" style="margin-top:12px"><a class="btn sm" href="${esc(k.link)}" target="_blank" rel="noopener noreferrer">Ouvrir le billet</a></div>`:""}${(g.files||[]).filter(f=>f.step===s.id).map(f=>pdfRow(f)).join("")}</div>`).join("")||'<p class="empty">Aucun billet à ton nom pour le moment.</p>'}`}
 async function guestClaim(id){const cfg=S.cfg;try{const g=await rpc(cfg,"comi_claim",{p_code:cfg.guest,p_person:id,p_token:token()});if(cfg!==S.cfg)return;S.g=g;ls.set(skey(),{g});whoOpen=false;render();toast(g.approved?"C'est noté":"C'est noté. L'organisation doit valider.")}
   catch(e){toast(/nom_pris/.test(e.message)?"Ce nom vient d'être pris. Préviens l'organisation.":explain(e));guestSync()}}
 function guestClue(g){const n=g.clues.length;return n?`<div class="clue"><p>${esc(g.clues[clueI%n])}</p></div><p class="muted">Indice ${clueI%n+1} sur ${n}. Fiabilité non garantie.</p><div class="actions"><button class="btn wide" data-a="gclue">Un autre indice</button></div>`:'<section><h2>Aucun indice</h2><p class="muted" style="margin-top:8px">Même les mauvais indices sont secrets pour le moment.</p></section>'}
@@ -650,7 +685,9 @@ function stepSheet(id){open({live:true,title:()=>view().steps.find(s=>s.id===id)
   ${s.cost!=null&&!c.pays.length?`<p style="margin-bottom:8px"><button class="btn alt sm" data-a="delcost" data-id="${esc(id)}">Retirer le coût de ${eur(s.cost)}</button></p>`:""}
   ${c.pays.map(p=>`<div class="item" style="flex-wrap:wrap"><span style="flex-basis:100%"><strong>${esc(v.name(p.by))}, ${eur(p.amount)}</strong>${p.date?`<small class="muted" style="display:block">${esc(dShort(p.date))}</small>`:""}</span><button class="btn alt sm" style="flex:none" data-a="pay" data-id="${esc(p.id)}">Modifier</button><button class="danger" data-a="delpay" data-id="${esc(p.id)}">Supprimer</button><label class="check small" style="margin-left:auto"><input type="checkbox" data-c="tri" data-id="${esc(p.id)}" ${p.tri?"checked":""}>Dans Tricount</label></div>`).join("")}
   <button class="btn alt wide" style="margin-top:8px" data-a="${v.people.length?"newpay":"team"}" data-id="${esc(id)}">${v.people.length?"Ajouter un paiement":"Ajouter d'abord les participants"}</button>
-  ${hasTicket(s.type)&&s.status!=="cancelled"&&c.who.length?`<h3>Billets par participant</h3>${c.who.map(w=>{const k=ticketOf(v,id,w);return`<button class="item" style="width:100%" data-a="ticket" data-id="${esc(id)}" data-p="${esc(w)}"><span><strong>${esc(v.name(w))}</strong>${k&&k.seat?`<small class="muted" style="display:block">${esc(k.seat)}</small>`:""}</span><span class="tag ${k?"ok":"bad"}">${k?"Billet pris":"Pas de billet"}</span></button>`}).join("")}`:""}
+  ${hasTicket(s.type)&&s.status!=="cancelled"&&c.who.length?`<h3>Billets par participant</h3>${c.who.map(w=>{const k=ticketOf(v,id,w),fs=filesOf(v,id,w);return`<div class="item"><button style="flex:1;min-height:44px;text-align:left;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer" data-a="passes" data-id="${esc(w)}"><strong>${esc(v.name(w))}</strong><small style="display:block;color:var(--${k?"fir":"berry"})">${k?esc(k.seat||"Billet pris"):"Pas de billet"}</small></button>${fs.length?`<button class="btn alt sm" data-a="${fs.length>1?"passes":"pdf"}" data-id="${esc(fs.length>1?w:fs[0].id)}">${fs.length>1?`Voir les ${fs.length} PDF`:"Voir le PDF"}</button>`:`<button class="btn alt sm" data-a="addpdf" data-id="${esc(id)}" data-p="${esc(w)}">Ajouter le PDF</button>`}</div>`}).join("")}`:""}
+  <h3>Documents</h3>${filesOf(v,id).map(f=>pdfRow(f,1)).join("")||'<p class="muted small">Réservation, bon, plan… Visibles seulement par les organisateurs.</p>'}
+  <button class="btn alt wide" style="margin-top:8px" data-a="addpdf" data-id="${esc(id)}">Ajouter un PDF</button>
   ${c.pays.length||c.refs.length?`<h3>Remboursements</h3>${c.owes.map((o,i)=>`<div class="item"><span>${esc(v.name(o.from))} doit ${eur(o.amount)} à ${esc(v.name(o.to))}</span><button class="btn alt sm" data-a="settle1" data-id="${esc(id)}" data-i="${i}">Remboursé</button></div>`).join("")||'<p class="muted">Tout est remboursé pour cette étape.</p>'}
   ${c.refs.map(r=>`<div class="item small"><span class="muted">${esc(v.name(r.from))} a remboursé ${eur(r.amount)} à ${esc(v.name(r.to))}${r.date?", "+esc(dShort(r.date)):""}</span><button class="danger" data-a="delref" data-id="${esc(r.id)}">Supprimer</button></div>`).join("")}`:""}
   `}})}
@@ -713,7 +750,7 @@ function stepForm(id,ph){const v=view(),day=ph==="retour"?v.ed.end:v.ed.start;le
     if(!one)return stepSheet(n);const t=`${v.name(one.by)} a un paiement de ${eur(one.amount)} sur cette étape.`;
     if(p.cost)askAlign(n,"Corriger aussi le paiement\u00a0?",t,`Passer à ${eur(p.cost)}`,[{id:one.id,kind:"payment",data:{amount:p.cost}}]);
     else askAlign(n,"Supprimer aussi le paiement\u00a0?",t,"Supprimer le paiement",[{id:one.id,kind:"payment",deleted:true}])},
-   del:id&&(()=>{const w=view(),ops=[{id,kind:"step",deleted:true},...w.pays.filter(p=>p.step===id).map(p=>({id:p.id,kind:"payment",deleted:true})),...w.refs.filter(p=>p.step===id).map(p=>({id:p.id,kind:"refund",deleted:true})),...w.tickets.filter(p=>p.step===id).map(p=>({id:p.id,kind:"ticket",deleted:true}))];close();commit(ops)}),delLabel:"Supprimer l'étape et ses paiements"})}
+   del:id&&(()=>{const w=view(),ops=[{id,kind:"step",deleted:true},...w.pays.filter(p=>p.step===id).map(p=>({id:p.id,kind:"payment",deleted:true})),...w.refs.filter(p=>p.step===id).map(p=>({id:p.id,kind:"refund",deleted:true})),...w.tickets.filter(p=>p.step===id).map(p=>({id:p.id,kind:"ticket",deleted:true})),...dropFiles(w,f=>f.step===id)];close();commit(ops)}),delLabel:"Supprimer l'étape et ses paiements"})}
 function payForm(step,id){const v=view(),p=id?v.pays.find(x=>x.id===id):{by:(v.people.find(x=>x.name===S.me)||v.people[0]||{}).id,amount:v.calc[step].left||null,date:today()};if(!p)return;const st=id?p.step:step;
   form({id,data:p,title:id?"Modifier le paiement":"Nouveau paiement",cta:id?"Enregistrer":"Ajouter le paiement",
    fields:()=>[{k:"by",l:"Payé par",t:"select",o:opts(v.people)},{k:"amount",l:"Montant (€)",t:"money",req:1,pos:1,half:1},{k:"date",l:"Date",t:"date",half:1}],
@@ -748,7 +785,7 @@ function personForm(id){const v=view(),p=id&&v.people.find(x=>x.id===id);
      S.tab="team";close();render();if(!S.me)teamSheet()},
    del:id&&(()=>{const w=view();if(w.pays.some(x=>x.by===id)||w.refs.some(x=>x.from===id||x.to===id))throw Error(p.name+" a des paiements ou remboursements enregistrés. Supprime-les d'abord.");
      const ops=[{id,kind:"person",deleted:true}];for(const s of w.steps){const d={};if(s.owner===id)d.owner="";if(Array.isArray(s.who)&&s.who.includes(id)){const r=s.who.filter(x=>x!==id);d.who=r.length?r:null}if(Object.keys(d).length)ops.push({id:s.id,kind:"step",data:d})}
-     w.tickets.filter(t=>t.person===id).forEach(t=>ops.push({id:t.id,kind:"ticket",deleted:true}));S.tab="team";close();commit(ops)}),delLabel:"Retirer du weekend"})}
+     w.tickets.filter(t=>t.person===id).forEach(t=>ops.push({id:t.id,kind:"ticket",deleted:true}));ops.push(...dropFiles(w,f=>f.person===id));S.tab="team";close();commit(ops)}),delLabel:"Retirer du weekend"})}
 function setupForm(){form({title:"Connecter ma base",data:{},cta:"Connecter la base",
     fields:()=>[{k:"url",l:"Adresse du projet Supabase",req:1,ph:"https://xxxx.supabase.co"},{k:"key",l:"Clé publique",req:1,ph:"sb_publishable_…",h:"Jamais la clé secrète (sb_secret_…)."},{k:"code",l:"Code d'accès",req:1,h:"Affiché après avoir lancé le script SQL."}],
     async save(p,d,fm){const c=cleanCfg(d.url,d.key,d.code),b=fm.querySelector(".btn");b.disabled=true;b.textContent="Connexion…";try{await connect(c)}catch(e){throw Error(e.status||!S.cfg?explain(e):e.message)}finally{b.disabled=false;b.textContent="Connecter la base"}shareSheet()}});}
@@ -780,6 +817,9 @@ const A={
   tab(id){S.tab=id;render();scrollTo(0,0)},day(id){curDay=id;if(S.tab!=="prog"){S.tab="prog";scrollTo(0,0)}render()},
   step:stepSheet,event:eventForm,close,newstep:()=>stepForm(),trajet:trajetSheet,assign:assignForm,newleg:ph=>stepForm(null,ph),editstep:stepForm,newevent:()=>eventForm(),newpay:id=>payForm(id),pay:id=>payForm(null,id),
   allqty(id){const s=view().steps.find(x=>x.id===id);if(s)commit([{id,kind:"step",data:{qty:s.need??view().calc[id].who.length}}])},
+  pdf:pdfOpen,addpdf(id,el){pdfAdd(id,el.dataset.p||null)},
+  async pdfshare(){try{await navigator.share({files:[pdfFile]})}catch(e){if(e.name!=="AbortError")toast("Partage impossible sur ce navigateur")}},
+  delpdf(id,el){if(twice(el,"Confirmer")){commit([{id,kind:"file",deleted:true}]);pdfStore().then(c=>c&&c.delete(pdfKey(id)))}},
   budmode(id){budEst=id==="estime";render()},
   delpay(id,el){if(twice(el,"Confirmer"))delPay(id)},
   delcost(id,el){if(twice(el,"Appuie encore pour retirer"))commit([{id,kind:"step",data:{cost:null}}])},
@@ -794,7 +834,7 @@ const A={
   gnew(_,el){if(twice(el,"Appuie encore pour remplacer le lien"))commit([{id:view().ed.id,kind:"edition",data:{guest:uid()+uid()}}])},
   gwho(){whoOpen=true;render()},gclaim(id,el){if(twice(el,"Confirmer"))guestClaim(id)},
   gdest(){secretI++;render()},gclue(){clueI++;render()},
-  gquit(_,el){if(!twice(el,"Appuie encore pour quitter"))return;clearTimeout(timer);ls.del(skey());const c=ls.get("comi:cfg");if(c&&c.guest)ls.del("comi:cfg");try{history.replaceState(null,"",location.pathname)}catch{}location.reload()},
+  async gquit(_,el){if(!twice(el,"Appuie encore pour quitter"))return;await pdfKeep([]).catch(()=>{});clearTimeout(timer);ls.del(skey());const c=ls.get("comi:cfg");if(c&&c.guest)ls.del("comi:cfg");try{history.replaceState(null,"",location.pathname)}catch{}location.reload()},
   palette(id){palette=palOk(id);ls.set("comi:palette",palette);paint();render()},
   majcheck:majCheck,majgo(){NATIVE.install()},join:joinForm,setup:setupForm,
   settle(k){const o=owesByPair(view()).find(x=>x.key===k);if(o)settle(o.list)},
@@ -803,7 +843,7 @@ const A={
   delref(id){commit([{id,kind:"refund",deleted:true}])},
   async copy(){const u=invite();if(NATIVE)return NATIVE.share(u);if(navigator.share)try{await navigator.share({title:"Weekend Comi",url:u});return}catch(e){if(e.name==="AbortError")return}try{await navigator.clipboard.writeText(u);toast("Invitation copiée")}catch{$("#inv").select();toast("Copie le lien sélectionné")}},
   logout(_,el){if(el.dataset.ok!=="1"){el.dataset.ok="1";el.textContent=S.outbox.length?"Des modifs non envoyées seront perdues. Confirmer":"Appuie encore pour confirmer";return}
-    clearTimeout(timer);ls.del(skey());ls.del("comi:cfg");S.cfg=null;S.status="local";try{history.replaceState(null,"",location.pathname)}catch{}load();if(!Object.keys(S.rows).length)seeds().forEach(o=>applyOp(S.rows,o));V=null;close();render()}};
+    pdfKeep([]).catch(()=>{});clearTimeout(timer);ls.del(skey());ls.del("comi:cfg");S.cfg=null;S.status="local";try{history.replaceState(null,"",location.pathname)}catch{}load();if(!Object.keys(S.rows).length)seeds().forEach(o=>applyOp(S.rows,o));V=null;close();render()}};
 document.addEventListener("click",e=>{const el=e.target.closest("[data-a]");if(el&&A[el.dataset.a])A[el.dataset.a](el.dataset.id,el)});
 document.addEventListener("change",e=>{const t=e.target;if(t.dataset.c!=="tri")return;const id=t.dataset.id,on=t.checked,inSheet=dlg.contains(t);commit([{id,kind:"payment",data:{tri:on}}]);
   if(on&&!inSheet)toast("Marqué comme saisi dans Tricount",()=>commit([{id,kind:"payment",data:{tri:false}}]))});

@@ -143,7 +143,7 @@ dl{margin:0}
 
 nav{position:fixed;inset:auto 0 0;background:var(--paper);border-top:1px solid var(--line);z-index:5;padding-bottom:env(safe-area-inset-bottom)}
 nav div{max-width:760px;margin:0 auto;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
-nav button{display:grid;justify-items:center;gap:3px;padding:9px 0 8px;min-height:60px;font-size:13px;color:var(--soft);font-weight:560}
+nav button{display:grid;justify-items:center;gap:3px;padding:9px 0 8px;min-height:60px;font-size:13px;color:var(--soft);font-weight:560}@media(max-width:374px){nav button{font-size:12px;letter-spacing:-.01em}}
 nav button svg{width:23px;height:23px}
 nav button[aria-current=page] svg{width:50px;height:25px;padding:1px 0;border-radius:13px;background:var(--sky);color:var(--nav-ink)}
 nav button[aria-current=page]{color:var(--link);font-weight:700}
@@ -233,6 +233,7 @@ const PATH={
  avion:'<path d="M3 13l7-2V5.500a2 2 0 014 0V11l7 2v2.500l-7-1V19l2 1.500V22l-4-1-4 1v-1.500L10 19v-4.500l-7 1z"/>',
  team:'<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0113 0M16 5a3.500 3.500 0 010 6.500M18 14.500a6.500 6.500 0 013.500 5.500"/>',
  ticket:'<path d="M4 7h16v3.500a1.500 1.500 0 000 3V17H4v-3.500a1.500 1.500 0 000-3zM14 7v2M14 11v2M14 15v2"/>',
+ gear:'<path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M6 9.500A2.500 2.500 0 018.500 7h7A2.500 2.500 0 0118 9.500V20H6zM9 13l2 2 4-4"/>',
  clue:'<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21M8.500 9a2 2 0 113 1.700c-.7.400-1 .8-1 1.300"/>',
  train:'<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 17l-2 4M15 17l2 4M9 14h.01M15 14h.01"/>',
  logement:'<path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6"/>',
@@ -273,13 +274,13 @@ const carType=s=>{if(s.type!=="autre"||(s.phase!=="aller"&&s.phase!=="retour")||
 let V=null;
 function view(){ if(V)return V;
   const all={...S.rows};S.outbox.forEach(o=>applyOp(all,o));
-  const by={edition:[],person:[],step:[],payment:[],refund:[],event:[],ticket:[],clue:[],claim:[],file:[]};
+  const by={edition:[],person:[],step:[],payment:[],refund:[],event:[],ticket:[],clue:[],claim:[],file:[],gear:[]};
   for(const r of Object.values(all))if(!r.deleted&&by[r.kind])by[r.kind].push({id:r.id,...r.data});
   by.edition.sort((a,b)=>(b.start||"").localeCompare(a.start||""));
   const ed=by.edition.find(e=>e.id===S.ed)||by.edition[0]||null;
   const mine=k=>by[k].filter(x=>ed&&x.ed===ed.id);
   const people=mine("person").sort((a,b)=>(a.name||"").localeCompare(b.name||"","fr"));
-  const v={all,editions:by.edition,ed,people,steps:mine("step").map(s=>s.est?{...s,cost:null,estCost:s.estCost??s.cost,old:1}:s).map(carType),pays:mine("payment"),refs:mine("refund"),events:mine("event"),tickets:mine("ticket"),files:mine("file").sort((a,b)=>(a.name||"").localeCompare(b.name||"","fr")),claims:mine("claim").filter(c=>c.hash),clues:mine("clue").sort((a,b)=>a.id.localeCompare(b.id))};
+  const v={all,editions:by.edition,ed,people,steps:mine("step").map(s=>s.est?{...s,cost:null,estCost:s.estCost??s.cost,old:1}:s).map(carType),pays:mine("payment"),refs:mine("refund"),events:mine("event"),tickets:mine("ticket"),files:mine("file").sort((a,b)=>(a.name||"").localeCompare(b.name||"","fr")),claims:mine("claim").filter(c=>c.hash),gear:mine("gear").sort((a,b)=>a.id.localeCompare(b.id)),clues:mine("clue").sort((a,b)=>a.id.localeCompare(b.id))};
   const PH={aller:0,place:1,retour:2};
   v.steps.sort((a,b)=>(PH[a.phase]??1)-(PH[b.phase]??1)||(a.date||"9").localeCompare(b.date||"9")||(a.time||"99").localeCompare(b.time||"99")||(a.title||"").localeCompare(b.title||""));
   v.name=id=>(people.find(p=>p.id===id)||{}).name||"Quelqu'un";
@@ -355,7 +356,7 @@ async function sync(){
 }
 const sortK=o=>Object.keys(o).sort().map(k=>[k,o[k]]);
 function label(r){const d=r.data;if(r.kind==="payment"||r.kind==="refund"){const s=S.rows[d.step];return(r.kind==="payment"?"un paiement":"un remboursement")+(s?", "+s.data.title:"")}
-  if(r.kind==="ticket")return"un billet";if(r.kind==="file")return"les PDF";if(r.kind==="claim")return"l'accès d'un participant";if(r.kind==="clue")return"les indices";
+  if(r.kind==="ticket")return"un billet";if(r.kind==="file")return"les PDF";if(r.kind==="claim")return"l'accès d'un participant";if(r.kind==="clue")return"les indices";if(r.kind==="gear")return"la liste à prévoir";
   return r.kind==="edition"?"les infos de l'édition":r.kind==="person"?"l'équipe":d.title||"le programme"}
 function setStatus(s){if(S.status!==s||s!=="ok"){S.status=s;renderTop()}}
 addEventListener("visibilitychange",()=>{if(!document.hidden){render();sync()}else clearTimeout(timer)});
@@ -501,6 +502,7 @@ let curDay=null;
 function progV(v){const pr=programme(v),dd=days(v,pr);if(!dd.includes(curDay))curDay=dd.includes(today())?today():dd[0];const a=pr.filter(p=>p.date===curDay);
   const undated=v.steps.filter(s=>!s.date&&s.status!=="cancelled");
   return`<div class="sec-head"><h2>Programme</h2><button class="btn sm" data-a="newevent">Ajouter un moment</button></div>
+  <button class="btn alt wide" style="margin-bottom:14px" data-a="gear">À prévoir par les participants${v.gear.length?` (${v.gear.length})`:""}</button>
   <div class="daybar">${dd.map(d=>`<button data-a="day" data-id="${d}" aria-current="${d===curDay}">${cap(fmtD(d,{weekday:"short",day:"numeric"}))}</button>`).join("")}</div>
   <section style="margin-top:14px"><h2 style="margin-bottom:8px">${curDay?cap(dLong(curDay)):""}</h2>
   ${a.length?`<ul class="line">${a.map(p=>`<li class="${p.k} ${S.flash.has(p.id)?"flash":""}"><time>${p.time?hm(p.time):"–"}</time><i class="dot"></i><button data-a="${p.k}" data-id="${esc(p.id)}"><strong>${esc(p.title)}</strong>${p.end?`<small>Jusqu'à ${hm(p.end)}</small>`:""}${p.sub?`<small>${esc(p.sub)}</small>`:""}${p.time?"":"<small>Horaire à fixer</small>"}</button></li>`).join("")}</ul>`:'<p class="empty">Journée libre. Ajoute un repas, une balade, un rendez-vous.</p>'}</section>
@@ -533,7 +535,7 @@ function passSheet(id){open({live:true,title:()=>"Billets de "+view().name(id),b
     <div class="actions" style="margin-top:12px"><button class="btn sm" data-a="addpdf" data-id="${esc(s.id)}" data-p="${esc(id)}">Ajouter le PDF</button>${k&&/^https:\/\//.test(k.link||"")?`<a class="btn sm" href="${esc(k.link)}" target="_blank" rel="noopener noreferrer">Ouvrir le billet</a>`:""}<button class="btn alt sm" data-a="ticket" data-id="${esc(s.id)}" data-p="${esc(id)}" data-back="p">${k?"Place et infos":"Ajouter sans PDF"}</button></div></div>`}).join("")+(t.length?`<p class="small muted">N'ajoute que le billet de ${esc(p.name)} : cette personne pourra ouvrir le PDF après le dévoilement. Un PDF de groupe montrerait les billets des autres.</p>`:"")||'<p class="muted">Aucun train ni avion ne concerne cette personne. Ajoute le trajet dans Étapes.</p>'}
   ${claimText(v,id)?`<h3>Accès participant</h3><p class="muted">${claimOf(v,id)?claimOf(v,id).approved?"Ce nom est lié à un téléphone, qui verra ces billets une fois le programme dévoilé.":"Un téléphone a choisi ce nom après le dévoilement. Vérifie avec la personne avant de valider : il verra ses billets.":"Personne n'a encore choisi ce nom sur le lien participants."}</p>${claimOf(v,id)?`<div class="actions" style="margin-top:12px">${claimOf(v,id).approved?"":`<button class="btn sm" data-a="capprove" data-id="${esc(id)}">Valider</button>`}<button class="btn alt sm" data-a="crelease" data-id="${esc(id)}">Libérer ce nom</button></div>`:""}`:""}
   <p style="text-align:center;margin-top:8px"><button class="link" data-a="person" data-id="${esc(id)}">Modifier le prénom ou retirer</button></p>`}})}
-const needDb=(n=3)=>{if(!S.cfg||S.dbv>=n)return false;open({live:false,title:"Base à mettre à jour",body:()=>'<p>Cette fonction demande une petite mise à jour de la base. Lance le script « mise-a-jour-5.sql » dans Supabase, SQL Editor, puis rouvre l\'app.</p>'});return true};
+const needDb=(n=3)=>{if(!S.cfg||S.dbv>=n)return false;open({live:false,title:"Base à mettre à jour",body:()=>'<p>Cette fonction demande une petite mise à jour de la base. Lance le script « mise-a-jour-6.sql » dans Supabase, SQL Editor, puis rouvre l\'app.</p>'});return true};
 const ticketId=(v,step,person)=>["t",step,person,Object.values(v.all).filter(r=>r.kind==="ticket"&&r.data.step===step&&r.data.person===person&&r.deleted).length].join(".");
 /* ---------- PDF : contenu dans la base, copie gardée sur l'appareil pour rouvrir sans réseau ---------- */
 const PDF_MAX=5e6,filesOf=(v,step,person)=>v.files.filter(f=>f.step===step&&(f.person||null)===(person||null));
@@ -579,18 +581,34 @@ function guestSheet(){if(needDb())return;open({live:true,title:"Vue participants
   if(!S.cfg)return`<p>Les participants lisent la base commune. Active-la d'abord.</p><div class="actions"><button class="btn wide" data-a="share">Activer la base commune</button></div>`;
   if(!v.ed.guest)return`<p>Les participants reçoivent leur propre lien. Ils ne voient que la date et l'heure de départ, les prénoms du groupe et une page d'indices parfaitement inutiles. Aucun prix, aucune destination.</p><div class="actions"><button class="btn wide" data-a="gmake">Créer la vue participants</button></div>`;
   return`<p>${v.ed.revealed?'<span class="tag ok">Programme visible</span>':'<span class="tag">Programme caché</span>'}</p>
-  <p style="margin:10px 0 0">${v.ed.revealed?"Les participants voient la destination et le programme, et chacun voit seulement ses propres billets. Jamais les prix, les paiements ni les liens de réservation du groupe.":`Les participants voient seulement : ${v.ed.gtime||f&&f.time?`<strong>départ ${esc(dLong(f?f.date:v.ed.start))} à ${hm(v.ed.gtime||f.time)}</strong>`:"« Heure de départ bientôt annoncée », car le trajet aller n'a pas encore d'heure"}, les prénoms du groupe et les indices.`}</p>
+  <p style="margin:10px 0 0">${v.ed.revealed?"Les participants voient la destination et le programme, et chacun voit seulement ses propres billets. Jamais les prix, les paiements ni les liens de réservation du groupe.":`Les participants voient seulement : ${v.ed.gtime||f&&f.time?`<strong>départ ${esc(dLong(f?f.date:v.ed.start))} à ${hm(v.ed.gtime||f.time)}</strong>`:"« Heure de départ bientôt annoncée », car le trajet aller n'a pas encore d'heure"}, les prénoms du groupe, les indices et les objets à prévoir marqués « Visible maintenant ».`}</p>
   <div class="actions"><button class="btn wide" data-a="gshare">Envoyer le lien aux participants</button><button class="btn alt wide" data-a="greveal">${v.ed.revealed?"Cacher de nouveau le programme":"Dévoiler le programme"}</button></div>
   <h3>Heure annoncée</h3><button class="item" style="width:100%" data-a="gtime"><span><strong>${v.ed.gtime?hm(v.ed.gtime):f&&f.time?hm(f.time):"Pas encore d'heure"}</strong><small class="muted" style="display:block">${v.ed.gtime?`Choisie par vous.${f&&f.time?` Vrai départ : ${hm(f.time)}.`:""}`:"Celle du trajet aller."}</small></span><span class="link">Modifier</span></button>
   ${v.ed.gtime&&f&&f.time&&f.time<v.ed.gtime?`<p class="err" style="margin-top:8px">Attention : le vrai départ est à ${hm(f.time)}, avant l'heure annoncée.</p>`:""}
   <h3>Qui a choisi son nom</h3><p class="muted">${v.people.length-v.people.filter(p=>!claimOf(v,p.id)).length} sur ${v.people.length}.${v.people.some(p=>!claimOf(v,p.id))?" Il manque "+esc(v.people.filter(p=>!claimOf(v,p.id)).map(p=>p.name).join(", "))+".":" Tout le monde y est."}</p>
   ${pendings(v).map(p=>`<div class="item"><span><strong>${esc(p.name)}</strong><small class="muted" style="display:block">Choisi après le dévoilement</small></span><button class="btn alt sm" data-a="passes" data-id="${esc(p.id)}">Vérifier</button></div>`).join("")}
+  <h3>À prévoir</h3><button class="item" style="width:100%" data-a="gear"><span>${v.gear.length?`${pl(v.gear.length,"objet")}, dont ${v.gear.filter(x=>x.early).length} visibles avant le dévoilement`:"Aucun objet dans la liste"}</span><span class="link">Gérer</span></button>
   <h3>Indices</h3><button class="btn alt wide" style="margin:4px 0 10px" data-a="newclue">Ajouter un indice</button>
   ${v.clues.map(c=>`<button class="item" style="width:100%" data-a="clue" data-id="${esc(c.id)}"><span>${esc(c.text)}</span><span class="link">Modifier</span></button>`).join("")||'<p class="muted">Aucun indice. Les participants vont s\'ennuyer.</p>'}
   <p style="text-align:center;margin-top:16px"><button class="danger" data-a="gnew">Remplacer le lien (l'ancien ne marchera plus)</button></p>`}})}
 function gtimeForm(){if(needDb(5))return;const e=view().ed;
   form({id:e.id,data:e,title:"Heure annoncée",fields:()=>[{k:"gtime",l:"Heure de départ annoncée",t:"time",h:"La seule heure de départ visible avant le dévoilement. Le vrai horaire du trajet ne change pas. Vide : l'heure du trajet aller."}],
    save(p){if(Object.keys(p).length)commit([{id:e.id,kind:"edition",data:p}]);guestSheet()}})}
+/* Liste « À prévoir ». Un objet reste caché jusqu'au dévoilement, sauf s'il est marqué visible. */
+const GCAT={vetements:"Vêtements",affaires:"Affaires",papiers:"Papiers et santé",autre:"Divers"};
+const byCat=(list,row)=>Object.entries(GCAT).map(([k,l])=>{const x=list.filter(i=>(GCAT[i.cat]?i.cat:"autre")===k);return x.length?`<h3 style="margin:22px 0 6px">${l}</h3>${x.map(row).join("")}`:""}).join("");
+function gearSheet(){if(needDb(6))return;open({live:true,title:"À prévoir",body(){const v=view();if(!v.ed)return null;const n=v.gear.filter(x=>x.early).length,h=v.gear.length-n;
+  return`<p class="muted">${v.ed.revealed?"Le programme est dévoilé : les participants voient toute la liste.":v.gear.length?`Les participants voient ${pl(n,"objet")}. ${h?`${pl(h,"autre")} ${h>1?"apparaîtront":"apparaîtra"} au dévoilement.`:""}`:"Ajoute ce que chacun doit mettre dans son sac."}</p>
+  <button class="btn wide" style="margin-top:12px" data-a="newgear">Ajouter des objets</button>
+  ${byCat(v.gear,x=>`<button class="item" style="width:100%" data-a="gearitem" data-id="${esc(x.id)}"><span>${esc(x.text)}${x.note?`<small class="muted" style="display:block">${esc(x.note)}</small>`:""}</span>${v.ed.revealed?"":x.early?'<span class="tag ok">Visible</span>':'<span class="tag">Caché</span>'}<span class="link">Modifier</span></button>`)}`}})}
+function gearForm(id){if(needDb(6))return;const v=view(),x=id&&v.gear.find(g=>g.id===id),see={k:"see",l:"Quand l'afficher",t:"select",o:{late:"Au dévoilement",early:"Visible maintenant"},h:"Dans le doute, laisse « Au dévoilement » : certains objets trahissent la destination."},cat={k:"cat",l:"Rubrique",t:"select",o:GCAT};
+  form({id,data:x?{...x,cat:GCAT[x.cat]?x.cat:"autre",see:x.early?"early":"late"}:{cat:"vetements",see:"late"},title:id?"Modifier l'objet":"Ajouter des objets",cta:id?"Enregistrer":"Ajouter",
+   fields:()=>id?[{k:"text",l:"Objet",req:1},{k:"note",l:"Précision",ph:"Facultatif"},cat,see]:[{k:"text",l:"Objets",t:"area",req:1,h:"Un par ligne pour en ajouter plusieurs."},cat,see],
+   save(p){const {see:s,...d}=p;if(s)d.early=s==="early";
+    if(id){if(Object.keys(d).length)commit([{id,kind:"gear",data:d}])}
+    else{const t=Date.now().toString(36),u=uid().slice(0,6);commit(d.text.split("\n").map(l=>l.replace(/^[\s•*-]+/,"").trim()).filter(Boolean).slice(0,100).map((text,i)=>({id:`${v.ed.id}-gear-z${t}${String(i).padStart(2,"0")}${u}`,kind:"gear",data:{ed:v.ed.id,text,cat:d.cat,early:!!d.early}})))}
+    gearSheet()},
+   del:id&&(()=>{commit([{id,kind:"gear",deleted:true}]);gearSheet()}),delLabel:"Supprimer l'objet"})}
 function clueForm(id){const v=view(),c=id&&v.clues.find(x=>x.id===id);
   form({id,data:c||{},title:id?"Modifier l'indice":"Nouvel indice",cta:id?"Enregistrer":"Ajouter l'indice",fields:()=>[{k:"text",l:"Indice",t:"area",req:1,h:"Visible tout de suite par les participants : ne vends pas la mèche."}],
    save(p){if(Object.keys(p).length)commit([{id:id||v.ed.id+"-clue-z"+Date.now().toString(36)+uid().slice(0,6),kind:"clue",data:id?p:{ed:v.ed.id,...p}}]);guestSheet()},
@@ -612,19 +630,19 @@ async function guestSync(){if(busy)return;busy=true;clearTimeout(timer);const cf
   finally{busy=false;if(S.cfg===cfg&&!document.hidden)timer=setTimeout(guestSync,fails?Math.min(60000,5000*2**fails):15000)}}
 const SECRET=["Classée secrète","Bien essayé","Toujours pas","Insister ne sert à rien","Demande au pigeon","Tu chauffes. Non, en fait."];let secretI=0,clueI=0;
 function renderGuest(){renderTop();const g=S.g;if(g&&!g.revealed&&(S.tab==="prog"||S.tab==="mine"))S.tab="home";
-  const tabs=[["home","Départ"],["clue","Indices"],...(g&&g.revealed?[["prog","Programme"],...(g.people?[["mine","Mes billets"]]:[])]:[])];
+  if(S.tab==="gear"&&!(g&&(g.gear||[]).length))S.tab="home";const tabs=[["home","Départ"],...(g&&(g.gear||[]).length?[["gear","À prévoir"]]:[]),["clue","Indices"],...(g&&g.revealed?[["prog","Programme"],...(g.people?[["mine","Billets"]]:[])]:[])];
   $("#nav").innerHTML=`<div>${tabs.map(([k,l])=>`<button data-a="tab" data-id="${k}" ${S.tab===k?'aria-current="page"':""}>${ic(k==="home"?"autre":k==="mine"?"ticket":k)}${l}</button>`).join("")}</div>`;
-  $("#main").innerHTML=!g?`<section><h2>${S.status==="off"?"Rien à afficher":"Chargement…"}</h2><p class="muted" style="margin-top:8px">${S.status==="off"?esc(S.err):""}</p></section>${guestFoot()}`:S.tab==="clue"?guestClue(g):S.tab==="prog"?guestProg(g):S.tab==="mine"?guestMine(g):guestHome(g)}
+  $("#main").innerHTML=!g?`<section><h2>${S.status==="off"?"Rien à afficher":"Chargement…"}</h2><p class="muted" style="margin-top:8px">${S.status==="off"?esc(S.err):""}</p></section>${guestFoot()}`:S.tab==="gear"?guestGear(g):S.tab==="clue"?guestClue(g):S.tab==="prog"?guestProg(g):S.tab==="mine"?guestMine(g):guestHome(g)}
 const guestFoot=()=>`<section>${majView()}<p style="text-align:center;margin-top:14px"><button class="danger" data-a="gquit">Quitter la vue participants</button></p></section>`;
 function guestHome(g){const d=g.departure||{},n=d.date?diffD(today(),d.date):null;
   return`<div class="board"><h1>${esc(g.name)}</h1>${d.time?`<div class="clock">${hm(d.time)}</div>`:`<div class="clock soon">Heure bientôt annoncée</div>`}<p>${d.date?`Départ ${esc(dLong(d.date))}${n>1?`, dans ${n} jours`:n===1?", c'est demain":n===0?", c'est aujourd'hui":""}.`:"Date à venir."}</p>
    ${g.revealed?`<div class="dest"><small>Destination</small><b>${esc(g.place||"Encore un mystère")}</b></div>`:`<button class="dest" data-a="gdest"><small>Destination</small><b>${SECRET[secretI%SECRET.length]}</b></button>`}</div>
-  <div class="actions">${g.revealed?'<button class="btn wide" data-a="tab" data-id="prog">Voir le programme</button>':'<button class="btn wide" data-a="tab" data-id="clue">Voir les indices</button>'}</div>
+  <div class="actions">${g.revealed?'<button class="btn wide" data-a="tab" data-id="prog">Voir le programme</button>':'<button class="btn wide" data-a="tab" data-id="clue">Voir les indices</button>'}${(g.gear||[]).length?'<button class="btn alt wide" data-a="tab" data-id="gear">Quoi mettre dans ton sac</button>':""}</div>
   ${guestWho(g)}
   ${g.revealed?"":'<p class="muted" style="margin-top:14px">Le programme apparaîtra ici quand l\'organisation l\'aura décidé.</p>'}${guestFoot()}`}
 let whoOpen=false;const IOS_TAB=/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone&&!NATIVE;
 function guestWho(g){if(!g.people||!g.people.length)return"";const me=g.people.find(p=>p.id===g.me);
-  if(me&&!whoOpen)return`<section><div class="item"><span>Tu es <strong>${esc(me.name)}</strong><small class="muted" style="display:block">${g.approved?g.revealed?"Tes billets sont dans « Mes billets ».":"Tes billets apparaîtront ici avec le programme.":"L'organisation doit encore valider ton nom."}</small></span><button class="btn alt sm" data-a="gwho">Ce n'est pas moi</button></div></section>`;
+  if(me&&!whoOpen)return`<section><div class="item"><span>Tu es <strong>${esc(me.name)}</strong><small class="muted" style="display:block">${g.approved?g.revealed?"Tes billets sont dans « Billets ».":"Tes billets apparaîtront ici avec le programme.":"L'organisation doit encore valider ton nom."}</small></span><button class="btn alt sm" data-a="gwho">Ce n'est pas moi</button></div></section>`;
   return`<section><h2>Qui es-tu ?</h2><p class="muted" style="margin:4px 0 8px">Choisis ton nom pour voir tes billets le moment venu. Il sera lié à ce téléphone.${IOS_TAB?" Sur iPhone, ajoute d'abord cette page à l'écran d'accueil (Partager, puis Sur l'écran d'accueil) et choisis ton nom depuis l'icône.":""}</p>
   ${g.people.map(p=>`<div class="item"><strong>${esc(p.name)}</strong>${p.id===g.me?'<span class="tag ok">Toi</span>':p.taken?'<span class="muted small">Déjà pris</span>':`<button class="btn alt sm" data-a="gclaim" data-id="${esc(p.id)}">C'est moi</button>`}</div>`).join("")}
   <p class="muted small" style="margin-top:10px">Ton nom est déjà pris ? Préviens l'organisation, elle peut le libérer.</p></section>`}
@@ -633,6 +651,12 @@ function guestMine(g){if(!g.me)return`<h2>Mes billets</h2>${guestWho(g)}`;if(!g.
   return`<h2 style="margin-bottom:12px">Mes billets</h2>${m.map(({k,s})=>`<div class="pass" style="background:var(--paper)">${tripBox(s)}<strong>${esc(s.title)}${s.number?`, ${VEH[s.type]||"n°"} ${esc(s.number)}`:""}</strong><p class="small muted">${s.date?cap(dLong(s.date)):"Date à fixer"}</p><dl class="facts" style="margin-top:8px"><dt>Place</dt><dd>${esc(k.seat||"Non précisée")}</dd>${k.ref?`<dt>Référence</dt><dd>${esc(k.ref)}</dd>`:""}${k.notes?`<dt>Notes</dt><dd>${esc(k.notes)}</dd>`:""}</dl>${/^https:\/\//.test(k.link||"")?`<div class="actions" style="margin-top:12px"><a class="btn sm" href="${esc(k.link)}" target="_blank" rel="noopener noreferrer">Ouvrir le billet</a></div>`:""}${(g.files||[]).filter(f=>f.step===s.id).map(f=>pdfRow(f)).join("")}</div>`).join("")||'<p class="empty">Aucun billet à ton nom pour le moment.</p>'}`}
 async function guestClaim(id){const cfg=S.cfg;try{const g=await rpc(cfg,"comi_claim",{p_code:cfg.guest,p_person:id,p_token:token()});if(cfg!==S.cfg)return;S.g=g;ls.set(skey(),{g});whoOpen=false;render();toast(g.approved?"C'est noté":"C'est noté. L'organisation doit valider.")}
   catch(e){toast(/nom_pris/.test(e.message)?"Ce nom vient d'être pris. Préviens l'organisation.":explain(e));guestSync()}}
+/* Les coches restent sur le téléphone du participant. */
+const packKey=()=>skey()+":sac",packed=()=>{const a=ls.get(packKey());return new Set(Array.isArray(a)?a:[])};
+function guestGear(g){const on=packed(),n=g.gear.filter(x=>on.has(x.id)).length;
+  return`<h2>À prévoir</h2><p class="muted" style="margin-top:4px">${n===g.gear.length?"Tout est prêt. Suspect, mais bravo.":`${n} sur ${g.gear.length} dans le sac. Tes coches restent sur ce téléphone.`}</p>
+  ${byCat(g.gear,x=>`<label class="item" style="cursor:pointer"><span>${esc(x.text)}${x.note?`<small class="muted" style="display:block">${esc(x.note)}</small>`:""}</span><input type="checkbox" data-c="gear" data-id="${esc(x.id)}" ${on.has(x.id)?"checked":""}></label>`)}
+  ${g.revealed?"":'<p class="muted small" style="margin-top:14px">La liste pourra s\'allonger quand la destination sera dévoilée.</p>'}`}
 function guestClue(g){const n=g.clues.length;return n?`<div class="clue"><p>${esc(g.clues[clueI%n])}</p></div><p class="muted">Fiabilité non garantie.</p><div class="actions"><button class="btn wide" data-a="gclue">Un autre indice</button></div>`:'<section><h2>Aucun indice</h2><p class="muted" style="margin-top:8px">Même les mauvais indices sont secrets pour le moment.</p></section>'}
 function guestProg(g){const v={ed:g,steps:g.steps,events:g.events},pr=programme(v);
   return`<h2>Programme</h2>${days(v,pr).map(d=>{const a=pr.filter(p=>p.date===d);return`<section style="margin-top:22px"><h2 style="font-size:19px;margin-bottom:6px">${cap(dLong(d))}</h2>${a.length?`<ul class="line">${a.map(p=>{const t=p.k==="step"?(g.mine||[]).filter(x=>x.step===p.id&&x.seat):[];return`<li class="${p.k}"><time>${p.time?hm(p.time):"–"}</time><i class="dot"></i><div style="padding:11px 0 15px 10px"><strong>${esc(p.title)}</strong>${p.end?`<small>Jusqu'à ${hm(p.end)}</small>`:""}${p.sub?`<small>${esc(p.sub)}</small>`:""}${t.map(x=>`<small>Ta place : ${esc(x.seat)}</small>`).join("")}</div></li>`}).join("")}</ul>`:'<p class="empty">Journée libre.</p>'}</section>`}).join("")}`}
@@ -835,12 +859,12 @@ const A={
   crelease(id,el){if(twice(el,"Appuie encore pour libérer")){commit([{id:"claim."+id,kind:"claim",data:{hash:null,approved:false}}]);toast("Nom libéré")}},me(id){S.me=view().name(id);persist();render()},share:shareSheet,passes:passSheet,ticket:(id,el)=>ticketForm(id,el.dataset.p,el.dataset.back),guests:guestSheet,clue:clueForm,newclue:()=>clueForm(),
   gmake(){const v=view();commit([{id:v.ed.id,kind:"edition",data:{guest:uid()+uid(),revealed:false}},...(v.clues.length?[]:CLUES.map((text,i)=>({id:v.ed.id+"-clue-"+String(i).padStart(2,"0"),kind:"clue",data:{ed:v.ed.id,text}})))])},
   gshare(){send(guestText(view()))},
-  gtime:()=>gtimeForm(),
+  gtime:()=>gtimeForm(),gear:()=>gearSheet(),gearitem:gearForm,newgear:()=>gearForm(),
   greveal(_,el){const e=view().ed;const lack=view().people.filter(p=>!claimOf(view(),p.id)).length;if(!e.revealed&&!twice(el,lack?`${lack} sans nom choisi. Appuie encore pour dévoiler`:"Appuie encore pour tout dévoiler"))return;commit([{id:e.id,kind:"edition",data:{revealed:!e.revealed}}]);toast(e.revealed?"Programme caché":"Programme dévoilé aux participants")},
   gnew(_,el){if(twice(el,"Appuie encore pour remplacer le lien"))commit([{id:view().ed.id,kind:"edition",data:{guest:uid()+uid()}}])},
   gwho(){whoOpen=true;render()},gclaim(id,el){if(twice(el,"Confirmer"))guestClaim(id)},
   gdest(){secretI++;render()},gclue(){clueI++;render()},
-  async gquit(_,el){if(!twice(el,"Appuie encore pour quitter"))return;await pdfKeep([]).catch(()=>{});clearTimeout(timer);ls.del(skey());const c=ls.get("comi:cfg");if(c&&c.guest)ls.del("comi:cfg");try{history.replaceState(null,"",location.pathname)}catch{}location.reload()},
+  async gquit(_,el){if(!twice(el,"Appuie encore pour quitter"))return;await pdfKeep([]).catch(()=>{});clearTimeout(timer);ls.del(packKey());ls.del(skey());const c=ls.get("comi:cfg");if(c&&c.guest)ls.del("comi:cfg");try{history.replaceState(null,"",location.pathname)}catch{}location.reload()},
   palette(id){palette=palOk(id);ls.set("comi:palette",palette);paint();render()},
   majcheck:majCheck,majgo(){NATIVE.install()},join:joinForm,setup:setupForm,
   settle(k){const o=owesByPair(view()).find(x=>x.key===k);if(o)settle(o.list)},
@@ -851,7 +875,7 @@ const A={
   logout(_,el){if(el.dataset.ok!=="1"){el.dataset.ok="1";el.textContent=S.outbox.length?"Des modifs non envoyées seront perdues. Confirmer":"Appuie encore pour confirmer";return}
     pdfKeep([]).catch(()=>{});clearTimeout(timer);ls.del(skey());ls.del("comi:cfg");S.cfg=null;S.status="local";try{history.replaceState(null,"",location.pathname)}catch{}load();if(!Object.keys(S.rows).length)seeds().forEach(o=>applyOp(S.rows,o));V=null;close();render()}};
 document.addEventListener("click",e=>{const el=e.target.closest("[data-a]");if(el&&A[el.dataset.a])A[el.dataset.a](el.dataset.id,el)});
-document.addEventListener("change",e=>{const t=e.target;if(t.dataset.c!=="tri")return;const id=t.dataset.id,on=t.checked,inSheet=dlg.contains(t);commit([{id,kind:"payment",data:{tri:on}}]);
+document.addEventListener("change",e=>{const t=e.target;if(t.dataset.c==="gear"){const s=packed();t.checked?s.add(t.dataset.id):s.delete(t.dataset.id);ls.set(packKey(),[...s]);render();return}if(t.dataset.c!=="tri")return;const id=t.dataset.id,on=t.checked,inSheet=dlg.contains(t);commit([{id,kind:"payment",data:{tri:on}}]);
   if(on&&!inSheet)toast("Marqué comme saisi dans Tricount",()=>commit([{id,kind:"payment",data:{tri:false}}]))});
 
 /* ---------- Démarrage ---------- */

@@ -391,6 +391,9 @@ async function connect(cfg,fromLink){
   ls.set("comi:cfg",cfg);V=null;persist();setHash();render();await sync()}
 function setHash(){if(S.cfg)try{history.replaceState(null,"",hashOf())}catch{}}
 const NATIVE=window.ComiApp||null; /* présent seulement dans l'app Android */
+/* Page des participants : la même page, servie à l'adresse participant/. Elle n'ouvre jamais l'app des organisateurs. */
+const ONLY=!NATIVE&&/\/participant\/(index\.html)?$/.test(location.pathname);
+const toGuest=c=>location.replace(new URL("participant/",location.href.split("#")[0])+"#comi="+enc({url:c.url,key:c.key,guest:c.guest}));
 const SITE="https://discochaxow.github.io/cockpitcomi-public/"; /* version web, pour les participants */
 const hashOf=()=>"#comi="+enc(S.cfg.guest?{url:S.cfg.url,key:S.cfg.key,guest:S.cfg.guest}:{url:S.cfg.url,key:S.cfg.key,code:S.cfg.code});
 const invite=()=>NATIVE?"Weekend Comi, invitation organisateur. Elle donne accès à tout, ne la transfère pas :\n"+SITE+hashOf()+"\n\nSur Android, tu peux aussi installer l'app et coller ce message dans « J'ai une invitation ».":location.href.split("#")[0]+hashOf();
@@ -401,7 +404,7 @@ let toastT;function toast(msg,undo){const t=$("#toast");t.innerHTML=`<span>${esc
   (dlg.open?dlg:document.body).append(t);
   if(undo)t.querySelector("button").onclick=()=>{undo();t.hidden=true};clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,undo?7000:3800)}
 const dlg=$("#dlg");
-function renderTop(){if(S.cfg&&S.cfg.guest){$("#top").innerHTML=`<span class="brand">Weekend Comi</span><span class="sync ${S.status==="ok"?"ok":"bad"}">${S.status==="ok"||S.status==="wait"?"":"<i></i>Hors ligne"}</span>`;return}
+function renderTop(){if(ONLY){$("#top").innerHTML=`<span class="brand">Weekend Comi</span><span class="sync ${S.status==="ok"?"ok":"bad"}">${S.status==="off"?"<i></i>Hors ligne":""}</span>`;return}
   const n=S.outbox.length;
   const t=!S.cfg?["","Mode essai"]:S.status==="ok"?["ok","À jour"]:S.status==="bad"?["bad","Connexion refusée"]:S.status==="off"?["bad",n?pl(n,"modif")+" en attente":"Hors ligne"]:["","Connexion…"];
   $("#top").innerHTML=`<span class="brand">Weekend Comi</span><span class="top-right"><button class="sync ${t[0]}" data-a="share"><i></i>${t[1]}</button><button class="icon" data-a="team" aria-label="Réglages">${ic("people")}</button></span>`}
@@ -535,7 +538,7 @@ function passSheet(id){open({live:true,title:()=>"Billets de "+view().name(id),b
     <div class="actions" style="margin-top:12px"><button class="btn sm" data-a="addpdf" data-id="${esc(s.id)}" data-p="${esc(id)}">Ajouter le PDF</button>${k&&/^https:\/\//.test(k.link||"")?`<a class="btn sm" href="${esc(k.link)}" target="_blank" rel="noopener noreferrer">Ouvrir le billet</a>`:""}<button class="btn alt sm" data-a="ticket" data-id="${esc(s.id)}" data-p="${esc(id)}" data-back="p">${k?"Place et infos":"Ajouter sans PDF"}</button></div></div>`}).join("")+(t.length?`<p class="small muted">N'ajoute que le billet de ${esc(p.name)} : cette personne pourra ouvrir le PDF après le dévoilement. Un PDF de groupe montrerait les billets des autres.</p>`:"")||'<p class="muted">Aucun train ni avion ne concerne cette personne. Ajoute le trajet dans Étapes.</p>'}
   ${claimText(v,id)?`<h3>Accès participant</h3><p class="muted">${claimOf(v,id)?claimOf(v,id).approved?"Ce nom est lié à un téléphone, qui verra ces billets une fois le programme dévoilé.":"Un téléphone a choisi ce nom après le dévoilement. Vérifie avec la personne avant de valider : il verra ses billets.":"Personne n'a encore choisi ce nom sur le lien participants."}</p>${claimOf(v,id)?`<div class="actions" style="margin-top:12px">${claimOf(v,id).approved?"":`<button class="btn sm" data-a="capprove" data-id="${esc(id)}">Valider</button>`}<button class="btn alt sm" data-a="crelease" data-id="${esc(id)}">Libérer ce nom</button></div>`:""}`:""}
   <p style="text-align:center;margin-top:8px"><button class="link" data-a="person" data-id="${esc(id)}">Modifier le prénom ou retirer</button></p>`}})}
-const needDb=(n=3)=>{if(!S.cfg||S.dbv>=n)return false;open({live:false,title:"Base à mettre à jour",body:()=>'<p>Cette fonction demande une petite mise à jour de la base. Lance le script « mise-a-jour-6.sql » dans Supabase, SQL Editor, puis rouvre l\'app.</p>'});return true};
+const needDb=(n=3)=>{if(!S.cfg||S.dbv>=n)return false;open({live:false,title:"Base à mettre à jour",body:()=>'<p>Cette fonction demande une petite mise à jour de la base. Lance le script « mise-a-jour-7.sql » dans Supabase, SQL Editor, puis rouvre l\'app.</p>'});return true};
 const ticketId=(v,step,person)=>["t",step,person,Object.values(v.all).filter(r=>r.kind==="ticket"&&r.data.step===step&&r.data.person===person&&r.deleted).length].join(".");
 /* ---------- PDF : contenu dans la base, copie gardée sur l'appareil pour rouvrir sans réseau ---------- */
 const PDF_MAX=5e6,filesOf=(v,step,person)=>v.files.filter(f=>f.step===step&&(f.person||null)===(person||null));
@@ -613,14 +616,14 @@ function clueForm(id){const v=view(),c=id&&v.clues.find(x=>x.id===id);
   form({id,data:c||{},title:id?"Modifier l'indice":"Nouvel indice",cta:id?"Enregistrer":"Ajouter l'indice",fields:()=>[{k:"text",l:"Indice",t:"area",req:1,h:"Visible tout de suite par les participants : ne vends pas la mèche."}],
    save(p){if(Object.keys(p).length)commit([{id:id||v.ed.id+"-clue-z"+Date.now().toString(36)+uid().slice(0,6),kind:"clue",data:id?p:{ed:v.ed.id,...p}}]);guestSheet()},
    del:id&&(()=>{commit([{id,kind:"clue",deleted:true}]);guestSheet()}),delLabel:"Supprimer l'indice"})}
-const guestText=v=>`${v.ed.name} : tu es du voyage. La destination est secrète. Ton heure de départ et des indices très peu fiables sont ici :\n${SITE}#comi=${enc({url:S.cfg.url,key:S.cfg.key,guest:v.ed.guest})}`;
+const guestText=v=>`${v.ed.name} : tu es du voyage. La destination est secrète. Ton heure de départ et des indices très peu fiables sont ici :\n${SITE}participant/#comi=${enc({url:S.cfg.url,key:S.cfg.key,guest:v.ed.guest})}`;
 async function send(u){if(NATIVE)return NATIVE.share(u);if(navigator.share)try{await navigator.share({text:u});return}catch(e){if(e.name==="AbortError")return}try{await navigator.clipboard.writeText(u);toast("Message copié")}catch{toast("Copie impossible sur ce navigateur")}}
 const twice=(el,msg)=>{if(el.dataset.ok==="1"){delete el.dataset.ok;return true}el.dataset.ok="1";el.textContent=msg;return false};
 
 /* ---------- Vue participants, côté participants ---------- */
 const token=()=>{let t=ls.get("comi:gt");if(!/^[0-9a-f]{48}$/.test(t||"")){t=S.gt||uid()+uid();ls.set("comi:gt",t)}return S.gt=t};
 async function guestGet(cfg){if(S.oldDb!==cfg.url)try{return await rpc(cfg,"comi_guest",{p_code:cfg.guest,p_token:token()})}catch(e){if(e.status!==404)throw e;S.oldDb=cfg.url}return rpc(cfg,"comi_guest",{p_code:cfg.guest})}
-function guestStart(cfg){clearTimeout(timer);S.cfg=cfg;S.tab="home";S.status="wait";S.g=(ls.get(skey())||{}).g||null;const c=ls.get("comi:cfg");if(!c||c.guest)ls.set("comi:cfg",cfg);setHash();render();guestSync()}
+function guestStart(cfg){clearTimeout(timer);S.cfg=cfg;S.tab="home";S.status="wait";S.g=(ls.get(skey())||{}).g||null;ls.set("comi:gcfg",cfg);setHash();render();guestSync()}
 /* Garde les billets du participant sur son téléphone, pour le jour du départ. */
 let ahead=false;const tried=new Set;
 async function pdfAhead(cfg){if(ahead||!S.g)return;ahead=true;try{const ids=(S.g.files||[]).map(f=>f.id);await pdfKeep(ids);for(const i of ids)if(cfg===S.cfg&&!tried.has(i)){tried.add(i);await pdfGet(i)}}catch{}finally{ahead=false}}
@@ -631,15 +634,17 @@ async function guestSync(){if(busy)return;busy=true;clearTimeout(timer);const cf
 const SECRET=["Classée secrète","Bien essayé","Toujours pas","Insister ne sert à rien","Demande au pigeon","Tu chauffes. Non, en fait."];let secretI=0,clueI=0;
 function renderGuest(){renderTop();const g=S.g;if(g&&!g.revealed&&(S.tab==="prog"||S.tab==="mine"))S.tab="home";
   if(S.tab==="gear"&&!(g&&(g.gear||[]).length))S.tab="home";const tabs=[["home","Départ"],...(g&&(g.gear||[]).length?[["gear","À prévoir"]]:[]),["clue","Indices"],...(g&&g.revealed?[["prog","Programme"],...(g.people?[["mine","Billets"]]:[])]:[])];
-  $("#nav").innerHTML=`<div>${tabs.map(([k,l])=>`<button data-a="tab" data-id="${k}" ${S.tab===k?'aria-current="page"':""}>${ic(k==="home"?"autre":k==="mine"?"ticket":k)}${l}</button>`).join("")}</div>`;
-  $("#main").innerHTML=!g?`<section><h2>${S.status==="off"?"Rien à afficher":"Chargement…"}</h2><p class="muted" style="margin-top:8px">${S.status==="off"?esc(S.err):""}</p></section>${guestFoot()}`:S.tab==="gear"?guestGear(g):S.tab==="clue"?guestClue(g):S.tab==="prog"?guestProg(g):S.tab==="mine"?guestMine(g):guestHome(g)}
-const guestFoot=()=>`<section>${majView()}<p style="text-align:center;margin-top:14px"><button class="danger" data-a="gquit">Quitter la vue participants</button></p></section>`;
+  $("#nav").innerHTML=!g?"":`<div>${tabs.map(([k,l])=>`<button data-a="tab" data-id="${k}" ${S.tab===k?'aria-current="page"':""}>${ic(k==="home"?"autre":k==="mine"?"ticket":k)}${l}</button>`).join("")}</div>`;
+  $("#main").innerHTML=!g?`<section><h2>${S.status==="off"?"Rien à afficher":"Chargement…"}</h2><p class="muted" style="margin-top:8px">${S.status==="off"?esc(S.err):""}</p></section>`:S.tab==="gear"?guestGear(g):S.tab==="clue"?guestClue(g):S.tab==="prog"?guestProg(g):S.tab==="mine"?guestMine(g):guestHome(g)}
+/* « du jeudi 21 au dimanche 24 janvier 2027 » */
+const span=(a,b)=>{const f=(d,o)=>new Date(d+"T12:00:00").toLocaleDateString("fr-FR",o),full={weekday:"long",day:"numeric",month:"long",year:"numeric"};
+  return a===b?`le ${f(a,full)}`:`du ${f(a,a.slice(0,7)===b.slice(0,7)?{weekday:"long",day:"numeric"}:a.slice(0,4)===b.slice(0,4)?{weekday:"long",day:"numeric",month:"long"}:full)} au ${f(b,full)}`};
 function guestHome(g){const d=g.departure||{},n=d.date?diffD(today(),d.date):null;
-  return`<div class="board"><h1>${esc(g.name)}</h1>${d.time?`<div class="clock">${hm(d.time)}</div>`:`<div class="clock soon">Heure bientôt annoncée</div>`}<p>${d.date?`Départ ${esc(dLong(d.date))}${n>1?`, dans ${n} jours`:n===1?", c'est demain":n===0?", c'est aujourd'hui":""}.`:"Date à venir."}</p>
+  return`<div class="board"><h1>${esc(g.name)}</h1>${g.start&&g.end?`<p>${cap(span(g.start,g.end))}</p>`:""}${d.time?`<div class="clock">${hm(d.time)}</div>`:`<div class="clock soon">Heure bientôt annoncée</div>`}<p>${d.date?`Départ ${esc(dLong(d.date))}${n>1?`, dans ${n} jours`:n===1?", c'est demain":n===0?", c'est aujourd'hui":""}.`:"Date à venir."}</p>
    ${g.revealed?`<div class="dest"><small>Destination</small><b>${esc(g.place||"Encore un mystère")}</b></div>`:`<button class="dest" data-a="gdest"><small>Destination</small><b>${SECRET[secretI%SECRET.length]}</b></button>`}</div>
   <div class="actions">${g.revealed?'<button class="btn wide" data-a="tab" data-id="prog">Voir le programme</button>':'<button class="btn wide" data-a="tab" data-id="clue">Voir les indices</button>'}${(g.gear||[]).length?'<button class="btn alt wide" data-a="tab" data-id="gear">Quoi mettre dans ton sac</button>':""}</div>
   ${guestWho(g)}
-  ${g.revealed?"":'<p class="muted" style="margin-top:14px">Le programme apparaîtra ici quand l\'organisation l\'aura décidé.</p>'}${guestFoot()}`}
+  ${g.revealed?"":'<p class="muted" style="margin-top:14px">Le programme apparaîtra ici quand l\'organisation l\'aura décidé.</p>'}`}
 let whoOpen=false;const IOS_TAB=/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone&&!NATIVE;
 function guestWho(g){if(!g.people||!g.people.length)return"";const me=g.people.find(p=>p.id===g.me);
   if(me&&!whoOpen)return`<section><div class="item"><span>Tu es <strong>${esc(me.name)}</strong><small class="muted" style="display:block">${g.approved?g.revealed?"Tes billets sont dans « Billets ».":"Tes billets apparaîtront ici avec le programme.":"L'organisation doit encore valider ton nom."}</small></span><button class="btn alt sm" data-a="gwho">Ce n'est pas moi</button></div></section>`;
@@ -670,7 +675,7 @@ function budgetV(v){const ow=owesByPair(v),notIn=v.pays.filter(p=>!p.tri);const 
   <section><div class="sec-head"><h2>Tricount</h2>${trik(v)}</div>${notIn.length?`<p class="small muted">Le montant est copié : colle-le dans une nouvelle dépense, puis coche « Saisi ». Tout le groupe lit les titres, alors ne cite pas la destination.</p>${notIn.map(p=>triRow(v,p)).join("")}`:`<p class="empty">${v.pays.length?"Tous les paiements sont dans Tricount.":"Les paiements à saisir apparaîtront ici."}</p>`}</section>
   ${v.people.length?`<section><h2 style="margin-bottom:8px">Par personne${budEst?", estimé":""}</h2>${v.people.map(p=>`<div class="item"><strong>${esc(p.name)}</strong><span style="text-align:right">Sa part ${eur(share[p.id])}<small class="muted" style="display:block">A avancé ${eur(adv[p.id])}</small></span></div>`).join("")}</section>`:""}`}
 
-function render(){if(S.cfg&&S.cfg.guest)return renderGuest();const v=view();renderTop();
+function render(){if(ONLY)return renderGuest();const v=view();renderTop();
   const tabs=[["home","Accueil"],["steps","Étapes"],["prog","Programme"],["budget","Budget"],["team","Équipe"]];
   $("#nav").innerHTML=`<div>${tabs.map(([k,l])=>`<button data-a="tab" data-id="${k}" ${S.tab===k?'aria-current="page"':""}>${ic(k)}${l}</button>`).join("")}</div>`;
   const a=document.activeElement,foc=a&&$("#main").contains(a)&&a.dataset.a?[a.dataset.a,a.dataset.id]:null;
@@ -820,7 +825,7 @@ function setupForm(){form({title:"Connecter ma base",data:{},cta:"Connecter la b
     async save(p,d,fm){const c=cleanCfg(d.url,d.key,d.code),b=fm.querySelector(".btn");b.disabled=true;b.textContent="Connexion…";try{await connect(c)}catch(e){throw Error(e.status||!S.cfg?explain(e):e.message)}finally{b.disabled=false;b.textContent="Connecter la base"}shareSheet()}});}
 function joinForm(){form({title:"Rejoindre un weekend",data:{},cta:"Rejoindre",
   fields:()=>[{k:"inv",l:"Invitation reçue",t:"area",req:1,h:"Colle le lien ou le message en entier. Le contenu du mode essai ne sera pas repris."}],
-  async save(p,d,fm){const c=readInvite(d.inv),b=fm.querySelector(".btn");b.disabled=true;b.textContent="Connexion…";try{if(c.guest){await rpc(c,"comi_guest",{p_code:c.guest});close();ls.set("comi:cfg",c);guestStart(c);return}await connect(c,true)}catch(e){throw Error(explain(e))}finally{b.disabled=false;b.textContent="Rejoindre"}S.tab="home";render();teamSheet()}})}
+  async save(p,d,fm){const c=readInvite(d.inv),b=fm.querySelector(".btn");if(c.guest&&NATIVE)throw Error("C'est le lien des participants. Ouvre-le dans le navigateur du téléphone.");b.disabled=true;b.textContent="Connexion…";try{if(c.guest){toGuest(c);return}await connect(c,true)}catch(e){throw Error(explain(e))}finally{b.disabled=false;b.textContent="Rejoindre"}S.tab="home";render();teamSheet()}})}
 function shareSheet(){
   if(!S.cfg)return open({live:false,title:"Base commune",body:()=>`<p>En mode essai, tout reste sur cet appareil. Pour organiser à plusieurs, rejoins un weekend existant ou connecte ta base.</p><div class="actions"><button class="btn wide" data-a="join">J'ai une invitation</button><button class="btn alt wide" data-a="setup">Connecter ma base Supabase</button></div>`});
   open({live:false,title:"Partager le weekend",body:()=>{const web=NATIVE||location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1";
@@ -864,7 +869,6 @@ const A={
   gnew(_,el){if(twice(el,"Appuie encore pour remplacer le lien"))commit([{id:view().ed.id,kind:"edition",data:{guest:uid()+uid()}}])},
   gwho(){whoOpen=true;render()},gclaim(id,el){if(twice(el,"Confirmer"))guestClaim(id)},
   gdest(){secretI++;render()},gclue(){clueI++;render()},
-  async gquit(_,el){if(!twice(el,"Appuie encore pour quitter"))return;await pdfKeep([]).catch(()=>{});clearTimeout(timer);ls.del(packKey());ls.del(skey());const c=ls.get("comi:cfg");if(c&&c.guest)ls.del("comi:cfg");try{history.replaceState(null,"",location.pathname)}catch{}location.reload()},
   palette(id){palette=palOk(id);ls.set("comi:palette",palette);paint();render()},
   majcheck:majCheck,majgo(){NATIVE.install()},join:joinForm,setup:setupForm,
   settle(k){const o=owesByPair(view()).find(x=>x.key===k);if(o)settle(o.list)},
@@ -882,9 +886,13 @@ document.addEventListener("change",e=>{const t=e.target;if(t.dataset.c==="gear")
 function start(){
   let cfg=null,link=false;const h=location.hash.match(/^#comi=([\w-]+)/);
   if(h)try{const c=dec(h[1]);cfg=cleanCfg(c.url,c.key,c.code,c.guest);link=true}catch{toast("Ce lien d'invitation est incomplet. Redemande-le.")}
+  if(ONLY){if(!cfg||!cfg.guest)cfg=ls.get("comi:gcfg");if(cfg&&cfg.guest)return guestStart(cfg);
+    S.status="off";S.err="Ouvre cette page avec le lien envoyé par l'organisation.";return renderGuest()}
   if(!cfg){const c=ls.get("comi:cfg");if(c&&c.url)cfg=c}
+  /* Un téléphone de participant revient toujours à sa page, même avec l'ancien lien. */
+  if(!cfg&&!NATIVE)cfg=ls.get("comi:gcfg");
+  if(cfg&&cfg.guest){const c=ls.get("comi:cfg");if(c&&c.guest)ls.del("comi:cfg");if(!NATIVE)return toGuest(cfg);cfg=c&&!c.guest?c:null}
   if(!cfg){load();if(!Object.keys(S.rows).length)seeds().forEach(o=>applyOp(S.rows,o));render();return}
-  if(cfg.guest)return guestStart(cfg);
   S.cfg=cfg;S.status="wait";load();ls.set("comi:cfg",cfg);setHash();render();
   if(S.rev===0&&!S.outbox.length){(async function go(){try{await connect(cfg,link)}catch(e){S.err=explain(e);setStatus(e.status?"bad":"off");render();if(!e.status)setTimeout(go,5000)}})()}else sync()}
 addEventListener("hashchange",()=>{if(!S.cfg||location.hash!==hashOf())location.reload()});

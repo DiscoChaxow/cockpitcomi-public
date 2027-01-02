@@ -393,10 +393,13 @@ function setHash(){if(S.cfg)try{history.replaceState(null,"",hashOf())}catch{}}
 const NATIVE=window.ComiApp||null; /* présent seulement dans l'app Android */
 /* Page des participants : la même page, servie à l'adresse participant/. Elle n'ouvre jamais l'app des organisateurs. */
 const ONLY=!NATIVE&&/\/participant\/(index\.html)?$/.test(location.pathname);
-const toGuest=c=>location.replace(new URL("participant/",location.href.split("#")[0])+"#comi="+enc({url:c.url,key:c.key,guest:c.guest}));
-const SITE="https://discochaxow.github.io/cockpitcomi-public/"; /* version web, pour les participants */
+/* L'app des organisateurs est à l'adresse orgabg/. L'adresse principale ne fait qu'aiguiller. */
+const ORGA="orgabg/",HUB=!NATIVE&&!ONLY&&/^https?:$/.test(location.protocol)&&!/\/orgabg\/(index\.html)?$/.test(location.pathname);
+const goTo=(dir,c)=>location.replace(location.href.split("#")[0].replace(/((orgabg|participant)\/)?(index\.html)?$/,"")+dir+(c?"#comi="+enc(c):""));
+const toGuest=c=>goTo("participant/",{url:c.url,key:c.key,guest:c.guest});
+const SITE="https://discochaxow.github.io/cockpitcomi-public/"; /* version web */
 const hashOf=()=>"#comi="+enc(S.cfg.guest?{url:S.cfg.url,key:S.cfg.key,guest:S.cfg.guest}:{url:S.cfg.url,key:S.cfg.key,code:S.cfg.code});
-const invite=()=>NATIVE?"Weekend Comi, invitation organisateur. Elle donne accès à tout, ne la transfère pas :\n"+SITE+hashOf()+"\n\nSur Android, tu peux aussi installer l'app et coller ce message dans « J'ai une invitation ».":location.href.split("#")[0]+hashOf();
+const invite=()=>NATIVE?"Weekend Comi, invitation organisateur. Elle donne accès à tout, ne la transfère pas :\n"+SITE+ORGA+hashOf()+"\n\nSur Android, tu peux aussi installer l'app et coller ce message dans « J'ai une invitation ».":location.href.split("#")[0]+hashOf();
 window.comiBack=()=>{if(dlg.open){close();return true}if(S.tab!=="home"){A.tab("home");return true}return false};
 
 /* ---------- Écrans ---------- */
@@ -892,6 +895,7 @@ function start(){
   /* Un téléphone de participant revient toujours à sa page, même avec l'ancien lien. */
   if(!cfg&&!NATIVE)cfg=ls.get("comi:gcfg");
   if(cfg&&cfg.guest){const c=ls.get("comi:cfg");if(c&&c.guest)ls.del("comi:cfg");if(!NATIVE)return toGuest(cfg);cfg=c&&!c.guest?c:null}
+  if(HUB)return cfg?goTo(ORGA,{url:cfg.url,key:cfg.key,code:cfg.code}):goTo("participant/");
   if(!cfg){load();if(!Object.keys(S.rows).length)seeds().forEach(o=>applyOp(S.rows,o));render();return}
   S.cfg=cfg;S.status="wait";load();ls.set("comi:cfg",cfg);setHash();render();
   if(S.rev===0&&!S.outbox.length){(async function go(){try{await connect(cfg,link)}catch(e){S.err=explain(e);setStatus(e.status?"bad":"off");render();if(!e.status)setTimeout(go,5000)}})()}else sync()}
